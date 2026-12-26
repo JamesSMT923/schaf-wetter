@@ -28,29 +28,32 @@ final class Weather {
     static String lang() { String l = java.util.Locale.getDefault().getLanguage(); return l.isEmpty() ? "en" : l; }
 
     static final String[][] HOURLY = {{"temp", "temperature_2m"}, {"feels", "apparent_temperature"}, {"rain", "precipitation"}, {"pop", "precipitation_probability"}, {"wind", "wind_speed_10m"}, {"gust", "wind_gusts_10m"},
-            {"hum", "relative_humidity_2m"}, {"dew", "dew_point_2m"}, {"press", "pressure_msl"}, {"uv", "uv_index"}, {"cloud", "cloud_cover"}, {"vis", "visibility"}, {"soil", "soil_temperature_0cm"}},
+            {"hum", "relative_humidity_2m"}, {"dew", "dew_point_2m"}, {"press", "pressure_msl"}, {"uv", "uv_index"}, {"cloud", "cloud_cover"}, {"vis", "visibility"}, {"soil", "soil_temperature_0cm"}, {"code", "weather_code"}},
         HOURLY_AIR = {{"aqi", "european_aqi"}, {"pm25", "pm2_5"}, {"pm10", "pm10"}, {"o3", "ozone"}, {"no2", "nitrogen_dioxide"}, {"dust", "dust"}, {"p_erle", "alder_pollen"}, {"p_birke", "birch_pollen"}, {"p_gras", "grass_pollen"}, {"p_beifuss", "mugwort_pollen"}, {"p_ambrosia", "ragweed_pollen"}};
     private static String names(String[][] m) { StringBuilder b = new StringBuilder(); for (String[] k : m) b.append(b.length() > 0 ? "," : "").append(k[1]); return b.toString(); }
 
-    static JSONObject fetch(double lat, double lon) throws IOException, JSONException {
+    static JSONObject fetch(double lat, double lon) throws IOException, JSONException { return fetch(lat, lon, 1, 7); }
+    /** past: days of history (1, 3, 7), fc: days of forecast (3 to 16). Hourly series cover at most 7 forecast days, the daily list all of them. */
+    static JSONObject fetch(double lat, double lon, int past, int fc) throws IOException, JSONException {
+        past = Math.max(1, Math.min(7, past)); fc = Math.max(3, Math.min(16, fc)); int fh = Math.min(fc, 7) * 24;
         // Rounded to two decimals (about 1 km); weather needs no more precision
         String at = String.format(java.util.Locale.ROOT, "latitude=%.2f&longitude=%.2f", lat, lon);
         String w = get("https://api.open-meteo.com/v1/forecast?" + at
                 + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,weather_code,soil_temperature_0cm"
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,wind_gusts_10m_max,uv_index_max,precipitation_sum,precipitation_probability_max"
-                + "&hourly=" + names(HOURLY) + "&past_hours=24&forecast_hours=48"
-                + "&timezone=auto&timeformat=unixtime&forecast_days=4");
+                + "&hourly=" + names(HOURLY) + "&past_hours=" + past * 24 + "&forecast_hours=" + fh
+                + "&timezone=auto&timeformat=unixtime&past_days=" + past + "&forecast_days=" + fc);
         JSONObject air = null, airH = null;
         try { JSONObject q = new JSONObject(get("https://air-quality-api.open-meteo.com/v1/air-quality?" + at
                 + "&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,dust,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen"
-                + "&hourly=" + names(HOURLY_AIR) + "&past_hours=24&forecast_hours=48&timeformat=unixtime")); air = q.optJSONObject("current"); airH = q.optJSONObject("hourly"); }
+                + "&hourly=" + names(HOURLY_AIR) + "&past_hours=" + past * 24 + "&forecast_hours=" + Math.min(fh, 120) + "&timeformat=unixtime")); air = q.optJSONObject("current"); airH = q.optJSONObject("hourly"); }
         catch (IOException | JSONException e) { /* air values are a bonus */ }
         JSONObject o = parse(new JSONObject(w), air, System.currentTimeMillis());
         o.put("h", hourly(new JSONObject(w).optJSONObject("hourly"), airH));
         return o;
     }
 
-    /** Hourly history and forecast (yesterday to the day after tomorrow) for the charts: {"t":[unix…], "temp":[…], …} */
+    /** Hourly history and forecast (as set in the settings) for the charts: {"t":[unix…], "temp":[…], …} */
     static JSONObject hourly(JSONObject h, JSONObject air) throws JSONException {
         JSONObject o = new JSONObject(); if (h == null || h.optJSONArray("time") == null) return o;
         JSONArray t = h.getJSONArray("time"); o.put("t", t);
@@ -74,7 +77,10 @@ final class Weather {
         JSONObject cur = j.getJSONObject("current"), d = j.getJSONObject("daily"), o = new JSONObject();
         if (air == null) air = new JSONObject();
         double t = cur.getDouble("temperature_2m"), dew = cur.optDouble("dew_point_2m", -99), soil = cur.optDouble("soil_temperature_0cm", t), wind = cur.optDouble("wind_speed_10m", 99);
-        long s = now / 1000, up = d.getJSONArray("sunrise").optLong(0), up2 = d.getJSONArray("sunrise").optLong(1);
+        // with past_days the daily list starts in the past: find today (times are local midnight)
+        long s = now / 1000; JSONArray dt = d.getJSONArray("time"); int i0 = 0;
+        while (i0 < dt.length() - 1 && dt.getLong(i0) + 86400 <= s) i0++;
+        long up = d.getJSONArray("sunrise").optLong(i0), up2 = d.getJSONArray("sunrise").optLong(i0 + 1);
         boolean morning = s > up - 7200 && s < up + 10800 || s > up2 - 7200 && s < up2 + 10800;
         o.put("at", now).put("off", j.optLong("utc_offset_seconds", 0)).put("temp", t);
         o.put("scene", scene(cur.getInt("weather_code"), cur.optDouble("wind_gusts_10m", 0), air.optDouble("dust", 0), t, dew, soil, wind, morning));
@@ -87,7 +93,7 @@ final class Weather {
                 {"p_erle", "alder_pollen"}, {"p_birke", "birch_pollen"}, {"p_gras", "grass_pollen"}, {"p_beifuss", "mugwort_pollen"}, {"p_ambrosia", "ragweed_pollen"}};
         for (String[] k : a) if (air.has(k[1]) && !air.isNull(k[1])) x.put(k[0], air.getDouble(k[1]));
         o.put("det", x);
-        JSONArray days = new JSONArray();
+        JSONArray days = new JSONArray(), past = new JSONArray();
         for (int i = 0; i < d.getJSONArray("time").length(); i++) {
             double lo = d.getJSONArray("temperature_2m_min").getDouble(i);
             JSONObject q = new JSONObject().put("t", d.getJSONArray("time").getLong(i))
@@ -95,9 +101,9 @@ final class Weather {
                     .put("up", d.getJSONArray("sunrise").optLong(i)).put("down", d.getJSONArray("sunset").optLong(i))
                     .put("scene", scene(d.getJSONArray("weather_code").getInt(i), d.getJSONArray("wind_gusts_10m_max").optDouble(i, 0), 0, lo, -99, lo, 99, false));
             for (String[] k : new String[][]{{"uv", "uv_index_max"}, {"rain", "precipitation_sum"}, {"pop", "precipitation_probability_max"}}) { JSONArray v = d.optJSONArray(k[1]); if (v != null && !v.isNull(i)) q.put(k[0], v.getDouble(i)); }
-            days.put(q);
+            (i < i0 ? past : days).put(q);
         }
-        return o.put("days", days);
+        return o.put("days", days).put("past", past);
     }
 
     static String scene(int c, double gust, double dust) { return scene(c, gust, dust, 10, -99, 10, 99, false); }
