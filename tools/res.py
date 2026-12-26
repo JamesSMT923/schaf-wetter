@@ -11,6 +11,8 @@ F = {
 'app/res/drawable/round.xml': r'''<?xml version="1.0" encoding="utf-8"?><shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval"><gradient android:angle="270" android:startColor="#FFFFFF" android:endColor="#DFE6EA"/></shape>''',
 'app/res/layout/s_still.xml': r'''<?xml version="1.0" encoding="utf-8"?>
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/still" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no"/>''',
+'app/res/drawable/bubble.xml': r'''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#F2FFF3C4"/><stroke android:width="2dp" android:color="#E89B12"/><corners android:radius="14dp" android:bottomLeftRadius="3dp"/></shape>''',
 'app/res/layout/widget.xml': r'''<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
 <FrameLayout android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="40dp" android:layout_marginBottom="92dp"/>
@@ -27,6 +29,7 @@ F = {
  <TextView android:id="@+id/temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="40dp" android:textColor="#FFFFFF" android:textStyle="bold" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:shadowColor="#B0000000" android:shadowDx="0" android:shadowDy="1.5" android:shadowRadius="5"/><TextView android:id="@+id/hilo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="16dp" android:textColor="#FFFFFF" android:textStyle="bold" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:shadowColor="#B0000000" android:shadowDx="0" android:shadowDy="1.5" android:shadowRadius="5"/>
  <TextView android:id="@+id/det" android:layout_width="wrap_content" android:layout_height="28dp" android:layout_marginTop="6dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:gravity="center" android:background="@drawable/chip" android:elevation="2dp" android:text="@string/w_details" android:textSize="13dp" android:textColor="@color/chipink" android:textStyle="bold" android:fontFamily="sans-serif" android:maxLines="1"/>
 </LinearLayout>
+<TextView android:id="@+id/bubble" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:layout_marginTop="54dp" android:layout_marginStart="8dp" android:maxWidth="190dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/bubble" android:elevation="4dp" android:textSize="13dp" android:textColor="#3A2A00" android:textStyle="bold" android:fontFamily="sans-serif" android:maxLines="3" android:ellipsize="end" android:visibility="gone"/>
 <LinearLayout android:id="@+id/days" android:layout_width="match_parent" android:layout_height="92dp" android:layout_gravity="bottom" android:layout_marginBottom="16dp" android:clipToPadding="false"><FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:background="@drawable/panel" android:elevation="3dp">
  <TextView android:id="@+id/day0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15dp" android:textColor="@color/ink" android:textStyle="bold" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:layout_marginStart="8dp" android:layout_marginTop="6dp"/>
  <ImageView android:id="@+id/ic0" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="16dp" android:layout_marginBottom="16dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
@@ -83,19 +86,53 @@ F = {
     <string name="u_ready">Please confirm the installation.</string>
     <string name="n_channel">Weather warnings</string>
     <string name="n_aqi">poor air quality</string>
-    <string name="n_aqi_t">The European air quality index reaches %d in the next 24 hours. Sensitive people should limit time outdoors.</string>
+    <string name="n_aqi_t">The European air quality index reaches %d. Sensitive people should limit time outdoors.</string>
     <string name="n_uv">high UV</string>
     <string name="n_uv_t">UV index up to %s today. Sunscreen, hat and shade around midday.</string>
     <string name="n_storm">storm gusts</string>
-    <string name="n_storm_t">Gusts up to %d km/h expected in the next 24 hours.</string>
+    <string name="n_storm_t">Gusts up to %d km/h expected.</string>
     <string name="n_rain">heavy rain</string>
     <string name="n_rain_t">Up to %s mm of rain in one hour expected.</string>
     <string name="n_heat">heat</string>
-    <string name="n_heat_t">Up to %s in the next 24 hours. Drink enough.</string>
+    <string name="n_heat_t">Up to %s expected. Drink enough.</string>
     <string name="n_glaze">freezing rain</string>
     <string name="n_glaze_t">Black ice is likely. Take care on roads and paths.</string>
     <string name="n_cold">severe frost</string>
-    <string name="n_cold_t">Down to %s in the next 24 hours.</string>
+    <string name="n_cold_t">Down to %s expected.</string>
+    <string name="n_pollen">pollen</string>
+    <string name="n_pollen_t">%1$s: level \"%2$s\" (%3$d grains per m³).</string>
+    <string name="p_l1">low</string>
+    <string name="p_l2">moderate</string>
+    <string name="p_l3">high</string>
+    <string name="pl_erle">Alder</string>
+    <string name="pl_birke">Birch</string>
+    <string name="pl_gras">Grass</string>
+    <string name="pl_beifuss">Mugwort</string>
+    <string name="pl_ambrosia">Ragweed</string>
+    <string name="r_channel">Daily weather</string>
+    <string name="r_title">%1$s today: %2$s</string>
+    <string name="r_text">%1$s to %2$s, chance of rain %3$d %%. Max UV %4$s.</string>
+    <string name="u_channel">App updates</string>
+    <string name="u_note">3D Weather Sheep %s is available</string>
+    <string name="u_note_t">Tap to open the app and install it.</string>
+    <string name="w_close">✕</string>
+    <string name="sc_sunny">Sunny</string>
+    <string name="sc_partly">Mostly sunny</string>
+    <string name="sc_windy">Windy</string>
+    <string name="sc_storm">Storm</string>
+    <string name="sc_cloudy">Partly cloudy</string>
+    <string name="sc_overcast">Overcast</string>
+    <string name="sc_rain">Rain</string>
+    <string name="sc_heavyrain">Heavy rain</string>
+    <string name="sc_thunder">Thunderstorm</string>
+    <string name="sc_snow">Snow</string>
+    <string name="sc_heavysnow">Heavy snow</string>
+    <string name="sc_sleet">Sleet</string>
+    <string name="sc_fog">Fog</string>
+    <string name="sc_sand">Sandstorm</string>
+    <string name="sc_frost">Ground frost</string>
+    <string name="sc_glaze">Freezing rain</string>
+    <string name="sc_dew">Dew</string>
 </resources>''',
 'app/res/values-de/strings.xml': r'''<?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -123,19 +160,53 @@ F = {
     <string name="u_ready">Bitte die Installation bestätigen.</string>
     <string name="n_channel">Wetterwarnungen</string>
     <string name="n_aqi">schlechte Luftqualität</string>
-    <string name="n_aqi_t">Der europäische Luftqualitätsindex erreicht in den nächsten 24 Stunden %d. Empfindliche Menschen sollten weniger Zeit draußen verbringen.</string>
+    <string name="n_aqi_t">Der europäische Luftqualitätsindex erreicht %d. Empfindliche Menschen sollten weniger Zeit draußen verbringen.</string>
     <string name="n_uv">hoher UV-Index</string>
     <string name="n_uv_t">UV-Index heute bis %s. Sonnencreme, Hut und mittags Schatten.</string>
     <string name="n_storm">Sturmböen</string>
-    <string name="n_storm_t">In den nächsten 24 Stunden Böen bis %d km/h.</string>
+    <string name="n_storm_t">Böen bis %d km/h erwartet.</string>
     <string name="n_rain">Starkregen</string>
     <string name="n_rain_t">Bis zu %s mm Regen in einer Stunde erwartet.</string>
     <string name="n_heat">Hitze</string>
-    <string name="n_heat_t">Bis %s in den nächsten 24 Stunden. Genug trinken.</string>
+    <string name="n_heat_t">Bis %s erwartet. Genug trinken.</string>
     <string name="n_glaze">Glatteis</string>
     <string name="n_glaze_t">Gefrierender Regen, Glätte wahrscheinlich. Vorsicht auf Straßen und Wegen.</string>
     <string name="n_cold">strenger Frost</string>
-    <string name="n_cold_t">Bis %s in den nächsten 24 Stunden.</string>
+    <string name="n_cold_t">Bis %s erwartet.</string>
+    <string name="n_pollen">Pollenflug</string>
+    <string name="n_pollen_t">%1$s: Stufe „%2$s“ (%3$d Pollen pro m³).</string>
+    <string name="p_l1">gering</string>
+    <string name="p_l2">mittel</string>
+    <string name="p_l3">stark</string>
+    <string name="pl_erle">Erle</string>
+    <string name="pl_birke">Birke</string>
+    <string name="pl_gras">Gräser</string>
+    <string name="pl_beifuss">Beifuß</string>
+    <string name="pl_ambrosia">Ambrosia</string>
+    <string name="r_channel">Tägliches Wetter</string>
+    <string name="r_title">%1$s heute: %2$s</string>
+    <string name="r_text">%1$s bis %2$s, Regenrisiko %3$d %%. UV bis %4$s.</string>
+    <string name="u_channel">App-Updates</string>
+    <string name="u_note">3D Weather Sheep %s ist da</string>
+    <string name="u_note_t">Tippen, um die App zu öffnen und zu installieren.</string>
+    <string name="w_close">✕</string>
+    <string name="sc_sunny">Sonnig</string>
+    <string name="sc_partly">Heiter</string>
+    <string name="sc_windy">Windig</string>
+    <string name="sc_storm">Sturm</string>
+    <string name="sc_cloudy">Wolkig</string>
+    <string name="sc_overcast">Bedeckt</string>
+    <string name="sc_rain">Regen</string>
+    <string name="sc_heavyrain">Starkregen</string>
+    <string name="sc_thunder">Gewitter</string>
+    <string name="sc_snow">Schnee</string>
+    <string name="sc_heavysnow">Starker Schneefall</string>
+    <string name="sc_sleet">Schneeregen</string>
+    <string name="sc_fog">Nebel</string>
+    <string name="sc_sand">Sandsturm</string>
+    <string name="sc_frost">Bodenfrost</string>
+    <string name="sc_glaze">Glatteis</string>
+    <string name="sc_dew">Tau</string>
 </resources>''',
 'app/res/values/c.xml': r'''<?xml version="1.0" encoding="utf-8"?>
 <resources><color name="ink">#26323B</color><color name="chipink">#1D5C46</color></resources>''',
@@ -151,6 +222,7 @@ F = {
 <FrameLayout android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="14dp"/>
 <TextView android:id="@+id/temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|end" android:layout_marginEnd="4dp" android:textSize="24dp" android:textColor="#FFFFFF" android:textStyle="bold" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:shadowColor="#B0000000" android:shadowDx="0" android:shadowDy="1.5" android:shadowRadius="5"/>
 <TextView android:id="@+id/city" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|start" android:layout_marginStart="4dp" android:textSize="12dp" android:ellipsize="end" android:textColor="#FFFFFF" android:textStyle="bold" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:shadowColor="#B0000000" android:shadowDx="0" android:shadowDy="1.5" android:shadowRadius="5"/>
+<TextView android:id="@+id/bubble" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|start" android:layout_marginTop="16dp" android:layout_marginStart="4dp" android:maxWidth="150dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp" android:background="@drawable/bubble" android:elevation="4dp" android:textSize="11dp" android:textColor="#3A2A00" android:textStyle="bold" android:fontFamily="sans-serif" android:maxLines="3" android:ellipsize="end" android:visibility="gone"/>
 </FrameLayout>''',
 'app/res/layout/w_tall.xml': r'''<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal">
