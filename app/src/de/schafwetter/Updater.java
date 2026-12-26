@@ -36,6 +36,24 @@ final class Updater {
     }
 
     /** Download, verify the checksum (when GitHub provides one) and hand over to Android, which asks the user itself. */
+    /** Automatic check (settings: off, daily, weekly): at most once per interval, a notification once per new version. Downloads nothing. */
+    static void auto(Context c) {
+        int days = Cfg.get(c).optInt("upd", 0); if (days <= 0) return;
+        android.content.SharedPreferences p = Store.p(c); long now = System.currentTimeMillis();
+        if (now - p.getLong("u_last", 0) < days * 86_400_000L - 1_800_000L) return;
+        try {
+            JSONObject r = check(c); p.edit().putLong("u_last", now).apply();
+            if (r == null || r.getString("tag").equals(p.getString("u_told", ""))) return;
+            p.edit().putString("u_told", r.getString("tag")).apply();
+            if (android.os.Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+            nm.createNotificationChannel(new android.app.NotificationChannel("upd", c.getString(R.string.u_channel), android.app.NotificationManager.IMPORTANCE_LOW));
+            android.content.Intent open = new android.content.Intent(c, MainActivity.class).setAction("open.update").putExtra("page", "update").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            nm.notify(4712, new android.app.Notification.Builder(c, "upd").setSmallIcon(R.drawable.ic_stat).setContentTitle(c.getString(R.string.u_note, r.getString("tag").replaceAll("^v", ""))).setContentText(c.getString(R.string.u_note_t)).setAutoCancel(true)
+                    .setContentIntent(android.app.PendingIntent.getActivity(c, 4712, open, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE)).build());
+        } catch (Exception e) { android.util.Log.w("WeatherSheep", "update check failed", e); }
+    }
+
     static void install(Context c, JSONObject rel, Cb cb) throws Exception {
         if (!rel.getString("url").startsWith("https://github.com/JamesSMT923/weather-sheep-3d/releases/download/")) throw new IOException("unexpected download address");
         File f = new File(c.getCacheDir(), "update.apk"); long size = rel.optLong("size"), got = 0; MessageDigest md = MessageDigest.getInstance("SHA-256");
