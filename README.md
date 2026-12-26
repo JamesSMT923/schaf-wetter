@@ -16,9 +16,13 @@ Get **3D-Weather-Sheep.apk** from [Releases](https://github.com/JamesSMT923/weat
 - **17 weather scenes**, each by day and by night: sunny, mostly sunny, partly cloudy, overcast, windy, storm, rain, heavy rain, thunderstorm, snow, heavy snow, sleet, fog, sandstorm, ground frost, freezing rain, dew
 - **Second scenario with a hut:** in rain, thunderstorms, sleet and freezing rain the sheep can stay dry. Tap the sheep on the widget to switch
 - **Somersault:** the island flips when you switch places or refresh, like the original
-- **Weather details:** feels-like temperature, UV, European air quality index, wind and gusts, humidity, dew point, precipitation, particulates, ozone, NO₂, pressure, visibility, clouds, ground temperature, sunrise and sunset, pollen, Saharan dust
-- **History charts** for every value, hourly from yesterday to the day after tomorrow
-- **Warnings** as notifications (optional): poor air, high UV, storm gusts, heavy rain, heat, freezing rain, severe frost
+- **Weather details** (swipe up in the app): hourly strip for the next 72 hours, daily list up to 16 days, feels-like temperature, UV, European air quality index, wind and gusts, humidity, dew point, precipitation, particulates, ozone, NO₂, pressure, visibility, clouds, ground temperature, pollen, Saharan dust
+- **Sun and moon:** sunrise, sunset and day length, moonrise, moonset and the current moon phase. At night the moon in the scene shows the real phase
+- **Charts with explanations** for every value, grouped into weather, air and pollen. History 1, 3 or 7 days, forecast 3, 7, 14 or 16 days. Below each chart: what the value means and from when it becomes a problem (for example UV 6 and up)
+- **Warnings** as notifications and as a speech bubble at the sheep (tap to hide it for today): poor air, high UV, storm gusts, heavy rain, heat, freezing rain, severe frost, pollen. Every type and threshold, the look-ahead window, how often a warning may repeat and quiet hours are adjustable. Optional daily weather reminder
+- **Clothes for the sheep:** off, matching the weather (beanie and scarf when cold, rain hat, sunglasses, party hat on New Year's Eve) or your own choice
+- **Pollen nose:** the sheep gets a red nose and sneezes when a pollen type you chose reaches your level
+- **Automatic update check** daily or weekly (optional, notification only)
 - **English and German**, following the phone language
 - **Dark mode:** automatic or fixed light or dark
 - **Battery saver:** off, automatic with Android battery saver, or always. The widget then shows a still image
@@ -29,7 +33,7 @@ Get **3D-Weather-Sheep.apk** from [Releases](https://github.com/JamesSMT923/weat
 - Weather comes from [Open-Meteo](https://open-meteo.com) without an account or key, over HTTPS.
 - Only your search text and the centre of each saved place, rounded to about 1 km, are sent. The app has no location permission.
 - The app introduces itself as "WeatherSheep", not with your phone model and Android version.
-- GitHub is contacted only when you tap "Check" for updates. The APK is checked against the SHA-256 that GitHub reports before Android installs it.
+- GitHub is contacted only when you tap "Check" for updates, or daily or weekly if you turn on the automatic check (off by default). The APK is checked against the SHA-256 that GitHub reports before Android installs it.
 - No ads, no tracking, no Google services, no cloud backup.
 
 ## How it works
