@@ -1,32 +1,68 @@
-# Schaf-Wetter
+# 3D Weather Sheep
 
-Nachbau des MediaTek „Weather 3D Widget“ (2012/13, das Widget mit dem Schaf) als eigenständige Android-App ab Android 9. Modelle, Texturen und Code sind neu, aus dem Original wurde nichts übernommen.
+An Android weather app and home screen widget with a little sheep on a floating meadow. The scene changes with the weather at your places, and the sheep grazes, naps under the tree, slides on black ice or hides in its hut when it rains.
 
-- `web/scene.js`: die 3D-Szene (three.js), 17 Wetterlagen, Tag und Nacht, zweites Szenario mit Hütte
-- `web/app.html`: Oberfläche der App (Live-3D, Orte, Einstellungen)
-- `app/`: Android-Teil in Java, Widget in `SheepWidget.java`, Wetterabruf in `Weather.java`, Update-Knopf in `Updater.java`
-- `tools/`: rendert Animationen und Symbole, schreibt die XML-Ressourcen
-- `build.sh`: baut und signiert `out/Schaf-Wetter.apk`
+It is a free re-creation of the MediaTek "Weather 3D Widget" from 2012/13. Models, textures and code are all new; nothing was taken from the original.
 
-## Bauen (Debian/Ubuntu)
+![Widget on the home screen, live 3D view, history chart, dark mode](https://github.com/JamesSMT923/weather-sheep-3d/releases/latest/download/screenshots.jpg)
+
+## Download
+
+Get **3D-Weather-Sheep.apk** from [Releases](https://github.com/JamesSMT923/weather-sheep-3d/releases/latest) and open it on your phone (Android 9 or newer). Android asks once to allow installs from that app. Later updates install from inside the app: Settings, App update, Check.
+
+## Features
+
+- **Widgets in four sizes:** large 4×4 with three-day forecast, 2×2 and 1×2 with the animated sheep, 1×1 with icon and temperature
+- **17 weather scenes**, each by day and by night: sunny, mostly sunny, partly cloudy, overcast, windy, storm, rain, heavy rain, thunderstorm, snow, heavy snow, sleet, fog, sandstorm, ground frost, freezing rain, dew
+- **Second scenario with a hut:** in rain, thunderstorms, sleet and freezing rain the sheep can stay dry. Tap the sheep on the widget to switch
+- **Somersault:** the island flips when you switch places or refresh, like the original
+- **Weather details:** feels-like temperature, UV, European air quality index, wind and gusts, humidity, dew point, precipitation, particulates, ozone, NO₂, pressure, visibility, clouds, ground temperature, sunrise and sunset, pollen, Saharan dust
+- **History charts** for every value, hourly from yesterday to the day after tomorrow
+- **Warnings** as notifications (optional): poor air, high UV, storm gusts, heavy rain, heat, freezing rain, severe frost
+- **English and German**, following the phone language
+- **Dark mode:** automatic or fixed light or dark
+- **Battery saver:** off, automatic with Android battery saver, or always. The widget then shows a still image
+- Up to seven places, °C or °F
+
+## Privacy
+
+- Weather comes from [Open-Meteo](https://open-meteo.com) without an account or key, over HTTPS.
+- Only your search text and the centre of each saved place, rounded to about 1 km, are sent. The app has no location permission.
+- The app introduces itself as "WeatherSheep", not with your phone model and Android version.
+- GitHub is contacted only when you tap "Check" for updates. The APK is checked against the SHA-256 that GitHub reports before Android installs it.
+- No ads, no tracking, no Google services, no cloud backup.
+
+## How it works
+
+Android widgets cannot draw 3D. So every scene is pre-rendered from the same three.js scene as a seamless animated WebP (960×810, 12 fps) and played by a `ProgressBar` with an `<animated-image>` drawable, the one widget element that launchers animate by themselves. That is why the APK is large. Inside the app the phone renders the scene live.
+
+| Path | Content |
+| --- | --- |
+| `web/scene.js` | the 3D scene (three.js), weather scenes, sheep behaviour |
+| `web/app.html` | app interface: live 3D, details, charts, places, settings, both languages |
+| `app/src/de/schafwetter/` | Android part in Java: widgets (`SheepWidget`), weather (`Weather`), warnings (`Alerts`), updates (`Updater`) |
+| `tools/` | renders animations and icons, writes the XML resources, UI test |
+| `build.sh` | builds and signs `out/3D-Weather-Sheep.apk` |
+
+The package name stays `de.schafwetter` from the first versions so that updates install over older ones.
+
+## Build (Debian/Ubuntu)
 
     sudo apt install aapt apksigner zipalign webp openjdk-21-jdk-headless nodejs npm python3 zip
     npm install three@0.170.0 playwright && npx playwright install chromium
     cp node_modules/three/build/three.module.min.js web/
     mkdir -p app/assets app/res/drawable-nodpi out key
     python3 tools/res.py
-    bash tools/all.sh                                   # 44 Schleifen und 88 Purzelbaum-Clips nach out/w
+    bash tools/all.sh                                   # 44 loops and 88 somersault clips into out/w (about an hour)
     for f in out/w/*.webp; do cp "$f" "app/res/drawable-nodpi/s_$(basename "$f")"; done
     node tools/icons.js
     for f in app/res/drawable-nodpi/i_*.png; do cwebp -quiet -q 90 "$f" -o "${f%.png}.webp" && rm "$f"; done
     cp out/w/sunny_d.png app/res/drawable-nodpi/preview.png
 
-Dazu nach `tools/`: `android.jar` (Android-SDK, Plattform 35), dieselbe oder eine ältere als `res.jar`, und `r8.jar`. Nach `key/`: `schaf.jks` und `pass.txt`. Der Schlüssel gehört nicht ins Repo. Dann `bash build.sh`.
+Also put into `tools/`: `android.jar` (Android SDK, platform 35), the same or an older one as `res.jar`, and `r8.jar`. Into `key/`: `schaf.jks` and `pass.txt`. The signing key never goes into the repository. Then run `bash build.sh`.
 
-Wetterdaten: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). three.js: MIT-Lizenz.
+UI test without a phone: `node tools/apptest.js en` or `node tools/apptest.js de dark` writes screenshots to `out/`.
 
-## Versionen
-- 1.2 (26.12.2026): Neue Szenen Heiter (Sonne mit Wolken), Bedeckt (ohne Sonne), Bodenfrost, Glatteis (Schaf rutscht aus) und Tau. Zweites Szenario: Bei Regen, Gewitter, Schneeregen und Glatteis sitzt das Schaf in seiner Hütte, im Widget per Tipp auf die Insel umschalten (mit Purzelbaum). Aktualisieren schlägt ebenfalls einen Purzelbaum. Detailansicht in der App (UV, Luftqualität, Feinstaub, Ozon, Wind, Feuchte, Taupunkt, Druck, Sicht, Boden, Sonne, Pollen). Update-Knopf, der auf Wunsch die neueste APK aus den GitHub-Releases lädt.
-- 1.1.1 (26.12.2026): Datenschutz: Wetterabruf schickt kein Handymodell mehr mit (eigener User-Agent „Schaf-Wetter“), Koordinaten auf zwei Stellen (etwa 1 km) gerundet.
-- 1.1 (26.12.2026): Schaf verhält sich wie im Original: grast (Sonne, Wolken, Gewitter, Schneeregen), schläft unter dem Baum mit fünf „Z“ und schreckt hoch (Wind, Regen, Schnee, Nebel), dreht eine Runde mit Trinken am Teich (Sturm, Starkregen, starker Schnee, Sand). Szenen dauern 14 s, 19,7 s bzw. 11,7 s wie die Original-Animationen. Beim Ortswechsel mit den Pfeilen schlägt die Insel auch im Widget einen Purzelbaum (Clips aus `tools/flips.sh`, laufen einmal, danach die Schleife).
-- 1.0 (26.12.2026): erste Version.
+## Licences
+
+Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). three.js: MIT licence.
