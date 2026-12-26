@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds out/3D-Weather-Sheep.apk. Needs: aapt2, zipalign, apksigner, JDK, tools/android.jar, tools/r8.jar
 set -e; cd "$(dirname "$0")"; T=$PWD/tools; B=$PWD/build; rm -rf $B; mkdir -p $B/{gen,cls,dex}
-cp web/{app.html,scene.js,three.module.min.js} app/assets/; cp app/res/drawable-nodpi/i_*.webp app/assets/
+cp web/{app.html,scene.js,astro.js,three.module.min.js} app/assets/; cp app/res/drawable-nodpi/i_*.webp app/assets/
 aapt2 compile --dir app/res -o $B/res.zip
 aapt2 link -o $B/base.apk -I $T/res.jar --manifest app/AndroidManifest.xml --java $B/gen -A app/assets -0 webp --auto-add-overlay $B/res.zip
 javac -nowarn --release 11 -cp $T/android.jar -d $B/cls $(find app/src $B/gen -name '*.java') 2>&1 | grep -v 'Picked up\|^Note' || true
