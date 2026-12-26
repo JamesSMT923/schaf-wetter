@@ -11,7 +11,7 @@ import java.util.*;
 
 /** The large 4x4 widget. The nested classes are the small variants (2x2, 1x2, 1x1); they share all the logic here. */
 public class SheepWidget extends AppWidgetProvider {
-    static final String NEXT = "de.schafwetter.NEXT", PREV = "de.schafwetter.PREV", REFRESH = "de.schafwetter.REFRESH", HUT = "de.schafwetter.HUT";
+    static final String NEXT = "de.schafwetter.NEXT", PREV = "de.schafwetter.PREV", REFRESH = "de.schafwetter.REFRESH", HUT = "de.schafwetter.HUT", BUBBLE = "de.schafwetter.BUBBLE";
     /** Scenes in which the sheep sits in its hut in the second scenario (same as HUT in scene.js) */
     static final Set<String> HUTS = new HashSet<>(Arrays.asList("rain", "heavyrain", "thunder", "sleet", "glaze"));
     private static final int[] DAY = {R.id.day0, R.id.day1, R.id.day2}, IC = {R.id.ic0, R.id.ic1, R.id.ic2}, T = {R.id.t0, R.id.t1, R.id.t2};
@@ -39,6 +39,9 @@ public class SheepWidget extends AppWidgetProvider {
             // tap on the sheep: somersault and switch between the normal scenario and the one with the hut
             Store.p(c).edit().putBoolean("hut", !Store.p(c).getBoolean("hut", false)).commit();
             flip(c, id, "_f2", false);
+        } else if (BUBBLE.equals(a)) {
+            // tap on the speech bubble: hide this warning for today (in app and widgets)
+            Alerts.dismiss(c, String.valueOf(i.getStringExtra("w")), String.valueOf(i.getStringExtra("place"))); updateAll(c, false);
         } else if (REFRESH.equals(a)) { flip(c, id, "_f1", true); RefreshJob.schedule(c); RefreshJob.now(c); }
         else super.onReceive(c, i);
     }
@@ -85,6 +88,7 @@ public class SheepWidget extends AppWidgetProvider {
         if (d != null) { scene = d.optString("scene", "sunny"); night = Weather.night(d, now); }
         v.setTextViewText(R.id.temp, d == null ? "" : Store.temp(c, d.optDouble("temp")) + (Store.p(c).getBoolean("f", false) ? "F" : "C"));
 
+        if (!kind.equals("tiny") && !kind.equals("tall")) bubble(c, v, id, d, city == null ? "" : city.optString("name"));
         if (!big) {
             // small variants: tap anywhere opens the app; the 1x1 only shows today's icon
             v.setOnClickPendingIntent(R.id.root, open(c, kind.equals("tiny") ? "details" : "live"));
@@ -113,6 +117,16 @@ public class SheepWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.stand, loading ? c.getString(R.string.w_loading) : d != null ? c.getString(R.string.w_at, android.text.format.DateFormat.getTimeFormat(c).format(new Date(d.optLong("at")))) : city == null ? c.getString(R.string.w_gear) : c.getString(R.string.w_nodata));
         scene(c, v, scene, night, flip);
         return v;
+    }
+
+    /** Severe weather warning as a speech bubble next to the sheep; a tap closes it for today */
+    private static void bubble(Context c, RemoteViews v, int id, JSONObject d, String place) {
+        String[] w = Alerts.bubble(c, d, place);
+        if (w == null) { v.setViewVisibility(R.id.bubble, android.view.View.GONE); return; }
+        v.setViewVisibility(R.id.bubble, android.view.View.VISIBLE);
+        v.setTextViewText(R.id.bubble, w[1].substring(0, 1).toUpperCase(Locale.getDefault()) + w[1].substring(1) + "  ✕\n" + w[2]);
+        Intent x = new Intent(c, SheepWidget.class).setAction(BUBBLE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("w", w[0]).putExtra("place", place);
+        v.setOnClickPendingIntent(R.id.bubble, PendingIntent.getBroadcast(c, 9000 + id, x, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
     /** Puts the animated scene (or a still image with battery saver) into the container R.id.scene */
