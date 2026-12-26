@@ -54,10 +54,11 @@ public class MainActivity extends Activity {
     private void load() { new Thread(() -> { js("busy(true)"); boolean ok = Store.refresh(this); push(); js("busy(false," + ok + ")"); SheepWidget.updateAll(this, false); }).start(); }
 
     private String state() {
-        try { JSONArray a = Store.cities(this); for (int i = 0; i < a.length(); i++) { JSONObject d = a.getJSONObject(i).optJSONObject("data"); if (d != null) d.put("night", Weather.night(d, System.currentTimeMillis())); }
+        try { JSONArray a = Store.cities(this); for (int i = 0; i < a.length(); i++) { JSONObject d = a.getJSONObject(i).optJSONObject("data"); if (d != null) { d.put("night", Weather.night(d, System.currentTimeMillis()));
+                String[] w = Alerts.bubble(this, d, a.getJSONObject(i).optString("name")); if (w != null) d.put("warn", new JSONArray().put(w[0]).put(w[1]).put(w[2])); else d.remove("warn"); } }
             SharedPreferences p = Store.p(this); boolean dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
             return new JSONObject().put("cities", a).put("f", p.getBoolean("f", false)).put("hut", p.getBoolean("hut", false)).put("ver", Updater.installed(this))
-                    .put("theme", p.getString("theme", "auto")).put("eco", Store.eco(this)).put("saver", getSystemService(PowerManager.class).isPowerSaveMode()).put("sysDark", dark).put("alerts", Alerts.allowed(this)).toString(); }
+                    .put("theme", p.getString("theme", "auto")).put("eco", Store.eco(this)).put("saver", getSystemService(PowerManager.class).isPowerSaveMode()).put("sysDark", dark).put("alerts", Alerts.allowed(this)).put("cfg", Cfg.get(this)).toString(); }
         catch (JSONException e) { return "{\"cities\":[]}"; }
     }
 
@@ -75,6 +76,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pick(String k, String v) { SharedPreferences.Editor e = Store.p(MainActivity.this).edit();
             if (k.equals("theme") && v.matches("auto|light|dark")) e.putString("theme", v); else if (k.equals("eco") && v.matches("[012]")) e.putInt("eco", Integer.parseInt(v)).remove("still"); else return;
             e.commit(); if (k.equals("eco")) RefreshJob.reschedule(MainActivity.this); push(); SheepWidget.updateAll(MainActivity.this, false); }
+        /** All other settings as one JSON object (checked in Cfg). New ranges for history or forecast load the weather again. */
+        @JavascriptInterface public void cfg(String json) { JSONObject old = Cfg.get(MainActivity.this);
+            try { Cfg.put(MainActivity.this, json); } catch (JSONException e) { return; }
+            JSONObject now = Cfg.get(MainActivity.this); push(); SheepWidget.updateAll(MainActivity.this, false);
+            if (old.optInt("past") != now.optInt("past") || old.optInt("fc") != now.optInt("fc")) load(); }
+        /** Closes the warning bubble of a place for today (also on the widget) */
+        @JavascriptInterface public void dismiss(String id, int i) { JSONObject c = Store.cities(MainActivity.this).optJSONObject(i); if (c == null || !id.matches("[a-z]+")) return;
+            Alerts.dismiss(MainActivity.this, id, c.optString("name")); push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void update(boolean go) { new Thread(() -> {
             Updater.Cb cb = (k, m, p) -> js("upd(" + JSONObject.quote(k) + "," + JSONObject.quote(m) + "," + p + ")");
             try {
