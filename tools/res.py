@@ -69,6 +69,10 @@ for s in 'sunny windy storm cloudy rain heavyrain thunder snow heavysnow sleet f
         n = f'{s}_{d}'
         F[f'app/res/drawable/a_{n}.xml'] = f'<?xml version="1.0" encoding="utf-8"?>\n<animated-image {NS} android:src="@drawable/s_{n}" android:repeatCount="-1" android:autoStart="false"/>'
         F[f'app/res/layout/s_{n}.xml'] = f'<?xml version="1.0" encoding="utf-8"?>\n<ProgressBar {NS} android:layout_width="match_parent" android:layout_height="match_parent" android:minWidth="48dp" android:minHeight="48dp" android:maxWidth="4000dp" android:maxHeight="4000dp" android:padding="0dp" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/a_{n}" android:indeterminateBehavior="repeat" android:indeterminateDuration="8000" android:importantForAccessibility="no"/>'
+        # Purzelbaum beim Ortswechsel: läuft einmal (repeatCount 0) und bleibt auf dem letzten Bild stehen
+        for k in '12':
+            F[f'app/res/drawable/a_{n}_f{k}.xml'] = f'<?xml version="1.0" encoding="utf-8"?>\n<animated-image {NS} android:src="@drawable/s_{n}_f{k}" android:repeatCount="0" android:autoStart="false"/>'
+            F[f'app/res/layout/s_{n}_f{k}.xml'] = F[f'app/res/layout/s_{n}.xml'].replace(f'@drawable/a_{n}"', f'@drawable/a_{n}_f{k}"').replace('8000', '960')
 for p, t in F.items():
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, 'w', encoding='utf-8').write(t + '\n')
