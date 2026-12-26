@@ -16,6 +16,7 @@ Nachbau des MediaTek „Weather 3D Widget“ (2012/13, das Widget mit dem Schaf)
     mkdir -p app/assets app/res/drawable-nodpi out key
     python3 tools/res.py
     bash tools/all.sh                                   # 24 Animationen nach out/w
+    bash tools/flips.sh                                 # 48 Purzelbaum-Clips nach out/w
     for f in out/w/*.webp; do cp "$f" "app/res/drawable-nodpi/s_$(basename "$f")"; done
     node tools/icons.js
     for f in app/res/drawable-nodpi/i_*.png; do cwebp -quiet -q 90 "$f" -o "${f%.png}.webp" && rm "$f"; done
@@ -26,5 +27,5 @@ Dazu nach `tools/`: `android.jar` (Android-SDK, Plattform 35), dieselbe oder ein
 Wetterdaten: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). three.js: MIT-Lizenz.
 
 ## Versionen
-- 1.1 (26.12.2026): Schaf verhält sich wie im Original: grast (Sonne, Wolken, Gewitter, Schneeregen), schläft unter dem Baum mit fünf „Z“ und schreckt hoch (Wind, Regen, Schnee, Nebel), dreht eine Runde mit Trinken am Teich (Sturm, Starkregen, starker Schnee, Sand). Szenen dauern 14 s, 19,7 s bzw. 11,7 s wie die Original-Animationen.
+- 1.1 (26.12.2026): Schaf verhält sich wie im Original: grast (Sonne, Wolken, Gewitter, Schneeregen), schläft unter dem Baum mit fünf „Z“ und schreckt hoch (Wind, Regen, Schnee, Nebel), dreht eine Runde mit Trinken am Teich (Sturm, Starkregen, starker Schnee, Sand). Szenen dauern 14 s, 19,7 s bzw. 11,7 s wie die Original-Animationen. Beim Ortswechsel mit den Pfeilen schlägt die Insel auch im Widget einen Purzelbaum (Clips aus `tools/flips.sh`, laufen einmal, danach die Schleife).
 - 1.0 (26.12.2026): erste Version.
