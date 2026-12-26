@@ -26,7 +26,12 @@ public class SheepWidget extends AppWidgetProvider {
         if (NEXT.equals(a) || PREV.equals(a)) {
             int n = Store.cities(c).length(); if (n == 0) return;
             Store.p(c).edit().putInt("w" + id, Math.floorMod(Store.p(c).getInt("w" + id, 0) + (NEXT.equals(a) ? 1 : -1), n)).commit();
-            AppWidgetManager.getInstance(c).updateAppWidget(id, views(c, id, false));
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            if (Store.p(c).getBoolean("still", false)) { m.updateAppWidget(id, views(c, id, false)); return; }
+            // Wie im Original schlägt die Insel beim Ortswechsel einen Purzelbaum: erst den einmal laufenden Clip zeigen, dann die Schleife
+            m.updateAppWidget(id, views(c, id, false, NEXT.equals(a) ? "_f1" : "_f2"));
+            PendingResult r = goAsync();
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { m.updateAppWidget(id, views(c, id, false)); r.finish(); }, 1100);
         } else if (REFRESH.equals(a)) { updateAll(c, true); RefreshJob.schedule(c); RefreshJob.now(c); }
         else super.onReceive(c, i);
     }
@@ -44,7 +49,8 @@ public class SheepWidget extends AppWidgetProvider {
     }
     static int res(Context c, String type, String name) { Resources r = c.getResources(); return r.getIdentifier(name, type, "de.schafwetter"); }
 
-    static RemoteViews views(Context c, int id, boolean loading) {
+    static RemoteViews views(Context c, int id, boolean loading) { return views(c, id, loading, ""); }
+    static RemoteViews views(Context c, int id, boolean loading, String flip) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         JSONArray a = Store.cities(c); int n = a.length(), i = n == 0 ? 0 : Math.floorMod(Store.p(c).getInt("w" + id, 0), n);
         JSONObject city = a.optJSONObject(i), d = city == null ? null : city.optJSONObject("data");
@@ -71,7 +77,7 @@ public class SheepWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.stand, loading ? "Lade …" : d != null ? "Stand " + android.text.format.DateFormat.getTimeFormat(c).format(new Date(d.optLong("at"))) : city == null ? "Zahnrad antippen, Ort suchen" : "Noch keine Daten");
         String key = scene + (night ? "_n" : "_d"); v.removeAllViews(R.id.scene);
         if (Store.p(c).getBoolean("still", false)) { RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.s_still); s.setImageViewResource(R.id.still, res(c, "drawable", "s_" + key)); v.addView(R.id.scene, s); }
-        else v.addView(R.id.scene, new RemoteViews(c.getPackageName(), res(c, "layout", "s_" + key)));
+        else v.addView(R.id.scene, new RemoteViews(c.getPackageName(), res(c, "layout", "s_" + key + flip)));
         return v;
     }
 }
