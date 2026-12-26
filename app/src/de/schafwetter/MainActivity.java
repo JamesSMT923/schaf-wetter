@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
 
     private String state() {
         try { JSONArray a = Store.cities(this); for (int i = 0; i < a.length(); i++) { JSONObject d = a.getJSONObject(i).optJSONObject("data"); if (d != null) d.put("night", Weather.night(d, System.currentTimeMillis())); }
-            return new JSONObject().put("cities", a).put("f", Store.p(this).getBoolean("f", false)).put("still", Store.p(this).getBoolean("still", false)).toString(); }
+            return new JSONObject().put("cities", a).put("f", Store.p(this).getBoolean("f", false)).put("still", Store.p(this).getBoolean("still", false)).put("hut", Store.p(this).getBoolean("hut", false)).put("ver", Updater.installed(this)).toString(); }
         catch (JSONException e) { return "{\"cities\":[]}"; }
     }
 
@@ -63,7 +63,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void add(String city) { try { if (Store.add(MainActivity.this, new JSONObject(city))) { push(); load(); } } catch (JSONException e) { /* ungültige Eingabe ignorieren */ } }
         @JavascriptInterface public void remove(int i) { Store.remove(MainActivity.this, i); push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void first(int i) { try { Store.first(MainActivity.this, i); } catch (JSONException e) { return; } push(); SheepWidget.updateAll(MainActivity.this, false); }
-        @JavascriptInterface public void set(String k, boolean v) { if (!k.equals("f") && !k.equals("still")) return; Store.p(MainActivity.this).edit().putBoolean(k, v).commit(); push(); SheepWidget.updateAll(MainActivity.this, false); }
+        @JavascriptInterface public void set(String k, boolean v) { if (!k.equals("f") && !k.equals("still") && !k.equals("hut")) return; Store.p(MainActivity.this).edit().putBoolean(k, v).commit(); push(); SheepWidget.updateAll(MainActivity.this, false); }
+        @JavascriptInterface public void update(boolean go) { new Thread(() -> {
+            Updater.Cb cb = (k, m, p) -> js("upd(" + JSONObject.quote(k) + "," + JSONObject.quote(m) + "," + p + ")");
+            try {
+                if (go && !getPackageManager().canRequestPackageInstalls()) { cb.on("perm", "Erlaube in den Einstellungen „Apps aus dieser Quelle“ für Schaf-Wetter, komm zurück und tipp erneut auf Installieren.", 0);
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
+                cb.on("load", "Suche auf GitHub …", 0); JSONObject r = Updater.check(MainActivity.this);
+                if (r == null) { cb.on("none", "Du hast die neueste Version.", 0); return; }
+                if (!go) { cb.on("new", "Version " + r.getString("tag").replaceAll("^v", "") + " ist da (" + Math.round(r.optLong("size") / 1e6) + " MB).", 0); return; }
+                Updater.install(MainActivity.this, r, cb);
+            } catch (Exception e) { cb.on("err", "Update fehlgeschlagen: " + e.getMessage(), 0); }
+        }).start(); }
         @JavascriptInterface public boolean pin() { AppWidgetManager m = getSystemService(AppWidgetManager.class); return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(MainActivity.this, SheepWidget.class), null, null); }
     }
 }
