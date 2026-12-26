@@ -8,15 +8,15 @@ import java.io.*;
 import java.net.*;
 import java.security.MessageDigest;
 
-/** Sucht auf Knopfdruck im GitHub-Repo nach einer neueren Version und installiert sie. Sonst spricht die App nie mit GitHub. */
+/** On a tap, looks for a newer version in the GitHub repo and installs it. Otherwise the app never talks to GitHub. */
 final class Updater {
     private Updater() {}
-    static final String API = "https://api.github.com/repos/JamesSMT923/schaf-wetter/releases/latest";
+    static final String API = "https://api.github.com/repos/JamesSMT923/weather-sheep-3d/releases/latest";
     interface Cb { void on(String kind, String msg, int pct); }
 
     static String installed(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
 
-    /** "1.2.10" > "1.2.9": Teile als Zahlen vergleichen, ein führendes v ignorieren */
+    /** "1.2.10" > "1.2.9": compare the parts as numbers, ignore a leading v */
     static boolean newer(String remote, String local) {
         String[] a = remote.replaceAll("^[vV]", "").split("\\."), b = local.split("\\.");
         for (int i = 0; i < Math.max(a.length, b.length); i++) {
@@ -25,7 +25,7 @@ final class Updater {
     }
     private static int num(String s) { try { return Integer.parseInt(s.replaceAll("\\D.*", "")); } catch (NumberFormatException e) { return 0; } }
 
-    /** Nur nachsehen. Liefert die Release-Daten, wenn es eine neuere APK gibt, sonst null. */
+    /** Only look. Returns the release data if there is a newer APK, otherwise null. */
     static JSONObject check(Context c) throws IOException, JSONException {
         JSONObject r = new JSONObject(Weather.get(API)); String tag = r.optString("tag_name");
         if (!newer(tag, installed(c))) return null;
@@ -35,19 +35,19 @@ final class Updater {
         return null;
     }
 
-    /** Laden, Prüfsumme prüfen (wenn GitHub eine liefert) und Android zur Installation übergeben. Android fragt dann selbst nach. */
+    /** Download, verify the checksum (when GitHub provides one) and hand over to Android, which asks the user itself. */
     static void install(Context c, JSONObject rel, Cb cb) throws Exception {
-        if (!rel.getString("url").startsWith("https://github.com/JamesSMT923/schaf-wetter/releases/download/")) throw new IOException("Unerwartete Download-Adresse");
+        if (!rel.getString("url").startsWith("https://github.com/JamesSMT923/weather-sheep-3d/releases/download/")) throw new IOException("unexpected download address");
         File f = new File(c.getCacheDir(), "update.apk"); long size = rel.optLong("size"), got = 0; MessageDigest md = MessageDigest.getInstance("SHA-256");
         HttpURLConnection h = (HttpURLConnection) new URL(rel.getString("url")).openConnection();
-        h.setConnectTimeout(15000); h.setReadTimeout(30000); h.setRequestProperty("User-Agent", "Schaf-Wetter"); h.setInstanceFollowRedirects(true);
+        h.setConnectTimeout(15000); h.setReadTimeout(30000); h.setRequestProperty("User-Agent", "WeatherSheep"); h.setInstanceFollowRedirects(true);
         try (InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(f)) {
             if (h.getResponseCode() != 200) throw new IOException("HTTP " + h.getResponseCode());
             byte[] b = new byte[65536]; int n, last = -1;
-            while ((n = in.read(b)) > 0) { out.write(b, 0, n); md.update(b, 0, n); got += n; int p = size > 0 ? (int) (got * 100 / size) : 0; if (p != last) { last = p; cb.on("load", "Lade " + rel.getString("tag") + " …", p); } }
+            while ((n = in.read(b)) > 0) { out.write(b, 0, n); md.update(b, 0, n); got += n; int p = size > 0 ? (int) (got * 100 / size) : 0; if (p != last) { last = p; cb.on("load", c.getString(R.string.u_load, rel.getString("tag")), p); } }
         } finally { h.disconnect(); }
         String want = rel.optString("digest"), have = hex(md.digest());
-        if (want.startsWith("sha256:") && !want.substring(7).equalsIgnoreCase(have)) { f.delete(); throw new IOException("Prüfsumme stimmt nicht, Datei verworfen"); }
+        if (want.startsWith("sha256:") && !want.substring(7).equalsIgnoreCase(have)) { f.delete(); throw new IOException(c.getString(R.string.u_sum)); }
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL); sp.setAppPackageName(c.getPackageName()); sp.setSize(f.length());
         int id = pi.createSession(sp);
@@ -56,7 +56,7 @@ final class Updater {
             Intent i = new Intent(c, InstallReceiver.class);
             s.commit(PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender());
         }
-        f.delete(); cb.on("ready", "Bitte die Installation bestätigen.", 100);
+        f.delete(); cb.on("ready", c.getString(R.string.u_ready), 100);
     }
     private static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
 }
