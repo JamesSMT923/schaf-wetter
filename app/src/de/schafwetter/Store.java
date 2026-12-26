@@ -3,7 +3,7 @@ package de.schafwetter;
 import android.content.*;
 import org.json.*;
 
-/** Orte samt letztem Wetterstand und Einstellungen, nur lokal auf dem Gerät. */
+/** Places with their last weather data, and settings. Stored only on the device. */
 final class Store {
     static final int MAX = 7;
     private static final Object LOCK = new Object();
@@ -26,10 +26,10 @@ final class Store {
     }
     private static boolean same(JSONObject a, JSONObject b) { return Math.abs(a.optDouble("lat") - b.optDouble("lat")) < 1e-4 && Math.abs(a.optDouble("lon") - b.optDouble("lon")) < 1e-4; }
 
-    /** Alle Orte neu laden. true, wenn jeder Abruf geklappt hat. Netz läuft außerhalb der Sperre. */
+    /** Reloads all places. true if every request worked. Network runs outside the lock. */
     static volatile boolean busy;
     static boolean refresh(Context c) {
-        busy = true; try { return load(c); } finally { busy = false; }
+        busy = true; try { boolean ok = load(c); Alerts.check(c); return ok; } finally { busy = false; }
     }
     private static boolean load(Context c) {
         JSONArray a = cities(c); boolean ok = true;
@@ -37,9 +37,12 @@ final class Store {
             try {
                 JSONObject x = a.getJSONObject(i), d = Weather.fetch(x.getDouble("lat"), x.getDouble("lon"));
                 synchronized (LOCK) { JSONArray b = cities(c); for (int k = 0; k < b.length(); k++) if (same(b.getJSONObject(k), x)) b.getJSONObject(k).put("data", d); save(c, b); }
-            } catch (Exception e) { ok = false; android.util.Log.w("SchafWetter", "Abruf fehlgeschlagen", e); }
+            } catch (Exception e) { ok = false; android.util.Log.w("WeatherSheep", "request failed", e); }
         }
         return ok;
     }
+    /** Battery saver: 0 off, 1 while Android battery saver is on, 2 always. Older versions had a still-image switch. */
+    static int eco(Context c) { return p(c).contains("eco") ? p(c).getInt("eco", 0) : p(c).getBoolean("still", false) ? 2 : 0; }
+    static boolean saving(Context c) { int e = eco(c); return e == 2 || e == 1 && c.getSystemService(android.os.PowerManager.class).isPowerSaveMode(); }
     static String temp(Context c, double t) { return Math.round(p(c).getBoolean("f", false) ? t * 9 / 5 + 32 : t) + "°"; }
 }
