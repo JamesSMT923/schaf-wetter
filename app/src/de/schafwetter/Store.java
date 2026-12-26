@@ -27,7 +27,11 @@ final class Store {
     private static boolean same(JSONObject a, JSONObject b) { return Math.abs(a.optDouble("lat") - b.optDouble("lat")) < 1e-4 && Math.abs(a.optDouble("lon") - b.optDouble("lon")) < 1e-4; }
 
     /** Alle Orte neu laden. true, wenn jeder Abruf geklappt hat. Netz läuft außerhalb der Sperre. */
+    static volatile boolean busy;
     static boolean refresh(Context c) {
+        busy = true; try { return load(c); } finally { busy = false; }
+    }
+    private static boolean load(Context c) {
         JSONArray a = cities(c); boolean ok = true;
         for (int i = 0; i < a.length(); i++) {
             try {
