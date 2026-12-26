@@ -29,13 +29,13 @@ final class Store {
     /** Reloads all places. true if every request worked. Network runs outside the lock. */
     static volatile boolean busy;
     static boolean refresh(Context c) {
-        busy = true; try { boolean ok = load(c); Alerts.check(c); return ok; } finally { busy = false; }
+        busy = true; try { boolean ok = load(c); Alerts.check(c); Alerts.remind(c); return ok; } finally { busy = false; }
     }
     private static boolean load(Context c) {
-        JSONArray a = cities(c); boolean ok = true;
+        JSONArray a = cities(c); boolean ok = true; JSONObject cfg = Cfg.get(c);
         for (int i = 0; i < a.length(); i++) {
             try {
-                JSONObject x = a.getJSONObject(i), d = Weather.fetch(x.getDouble("lat"), x.getDouble("lon"));
+                JSONObject x = a.getJSONObject(i), d = Weather.fetch(x.getDouble("lat"), x.getDouble("lon"), cfg.optInt("past", 1), cfg.optInt("fc", 7));
                 synchronized (LOCK) { JSONArray b = cities(c); for (int k = 0; k < b.length(); k++) if (same(b.getJSONObject(k), x)) b.getJSONObject(k).put("data", d); save(c, b); }
             } catch (Exception e) { ok = false; android.util.Log.w("WeatherSheep", "request failed", e); }
         }
