@@ -11,7 +11,7 @@ import android.webkit.*;
 import org.json.*;
 import java.io.*;
 
-/** Live-3D-Ansicht und Ortsverwaltung. Die WebView lädt ausschließlich Dateien aus der App. */
+/** Live 3D view, places and settings. The WebView only loads files that ship inside the app. */
 public class MainActivity extends Activity {
     private static final String BASE = "https://schaf.invalid/";
     private WebView w; private String page = "live"; private boolean ready; private float top, bottom;
@@ -38,9 +38,12 @@ public class MainActivity extends Activity {
         page(getIntent()); w.loadUrl(BASE + "app.html");
         RefreshJob.schedule(this);
     }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); page(i); if (ready) js("show(" + JSONObject.quote(page) + ")"); }
-    private void page(Intent i) { String p = i.getStringExtra("page"); page = p == null ? "live" : p; }
-    @Override protected void onResume() { super.onResume(); w.onResume(); if (ready) load(); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); page(i); if (ready) { if (city >= 0) js("pickCity(" + city + ")"); js("show(" + JSONObject.quote(page) + ")"); } }
+    private int city = -1;
+    private void page(Intent i) { String p = i.getStringExtra("page"); page = p == null ? "live" : p; city = i.getIntExtra("city", -1); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (ready) push(); }
+    @Override public void onRequestPermissionsResult(int rq, String[] p, int[] g) { if (!Alerts.allowed(this)) Store.p(this).edit().putBoolean("alerts", false).apply(); else new Thread(() -> Alerts.check(this)).start(); push(); }
+    @Override protected void onResume() { super.onResume(); w.onResume(); if (ready) { push(); load(); } }
     @Override protected void onPause() { w.onPause(); super.onPause(); }
     @Override protected void onDestroy() { w.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { w.evaluateJavascript("back()", r -> { if (!"true".equals(r)) finish(); }); }
@@ -52,7 +55,9 @@ public class MainActivity extends Activity {
 
     private String state() {
         try { JSONArray a = Store.cities(this); for (int i = 0; i < a.length(); i++) { JSONObject d = a.getJSONObject(i).optJSONObject("data"); if (d != null) d.put("night", Weather.night(d, System.currentTimeMillis())); }
-            return new JSONObject().put("cities", a).put("f", Store.p(this).getBoolean("f", false)).put("still", Store.p(this).getBoolean("still", false)).put("hut", Store.p(this).getBoolean("hut", false)).put("ver", Updater.installed(this)).toString(); }
+            SharedPreferences p = Store.p(this); boolean dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            return new JSONObject().put("cities", a).put("f", p.getBoolean("f", false)).put("hut", p.getBoolean("hut", false)).put("ver", Updater.installed(this))
+                    .put("theme", p.getString("theme", "auto")).put("eco", Store.eco(this)).put("saver", getSystemService(PowerManager.class).isPowerSaveMode()).put("sysDark", dark).put("alerts", Alerts.allowed(this)).toString(); }
         catch (JSONException e) { return "{\"cities\":[]}"; }
     }
 
@@ -60,20 +65,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void ready() { ready = true; runOnUiThread(MainActivity.this::insets); push(); js("show(" + JSONObject.quote(page) + ")"); load(); }
         @JavascriptInterface public void refresh() { load(); }
         @JavascriptInterface public void search(String q) { new Thread(() -> { try { js("found(" + JSONObject.quote(q) + "," + Weather.search(q) + ")"); } catch (Exception e) { js("found(" + JSONObject.quote(q) + ",null)"); } }).start(); }
-        @JavascriptInterface public void add(String city) { try { if (Store.add(MainActivity.this, new JSONObject(city))) { push(); load(); } } catch (JSONException e) { /* ungültige Eingabe ignorieren */ } }
+        @JavascriptInterface public void add(String city) { try { if (Store.add(MainActivity.this, new JSONObject(city))) { push(); load(); } } catch (JSONException e) { /* ignore invalid input */ } }
         @JavascriptInterface public void remove(int i) { Store.remove(MainActivity.this, i); push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void first(int i) { try { Store.first(MainActivity.this, i); } catch (JSONException e) { return; } push(); SheepWidget.updateAll(MainActivity.this, false); }
-        @JavascriptInterface public void set(String k, boolean v) { if (!k.equals("f") && !k.equals("still") && !k.equals("hut")) return; Store.p(MainActivity.this).edit().putBoolean(k, v).commit(); push(); SheepWidget.updateAll(MainActivity.this, false); }
+        @JavascriptInterface public void set(String k, boolean v) { if (!k.equals("f") && !k.equals("hut") && !k.equals("alerts")) return; Store.p(MainActivity.this).edit().putBoolean(k, v).commit();
+            if (k.equals("alerts") && v) { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7)); return; } new Thread(() -> Alerts.check(MainActivity.this)).start(); }
+            push(); SheepWidget.updateAll(MainActivity.this, false); }
+        /** Choices with more than two values: theme (auto, light, dark) and battery saver eco (0 off, 1 with Android battery saver, 2 always) */
+        @JavascriptInterface public void pick(String k, String v) { SharedPreferences.Editor e = Store.p(MainActivity.this).edit();
+            if (k.equals("theme") && v.matches("auto|light|dark")) e.putString("theme", v); else if (k.equals("eco") && v.matches("[012]")) e.putInt("eco", Integer.parseInt(v)).remove("still"); else return;
+            e.commit(); if (k.equals("eco")) RefreshJob.reschedule(MainActivity.this); push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void update(boolean go) { new Thread(() -> {
             Updater.Cb cb = (k, m, p) -> js("upd(" + JSONObject.quote(k) + "," + JSONObject.quote(m) + "," + p + ")");
             try {
-                if (go && !getPackageManager().canRequestPackageInstalls()) { cb.on("perm", "Erlaube in den Einstellungen „Apps aus dieser Quelle“ für Schaf-Wetter, komm zurück und tipp erneut auf Installieren.", 0);
+                if (go && !getPackageManager().canRequestPackageInstalls()) { cb.on("perm", getString(R.string.u_perm), 0);
                     startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
-                cb.on("load", "Suche auf GitHub …", 0); JSONObject r = Updater.check(MainActivity.this);
-                if (r == null) { cb.on("none", "Du hast die neueste Version.", 0); return; }
-                if (!go) { cb.on("new", "Version " + r.getString("tag").replaceAll("^v", "") + " ist da (" + Math.round(r.optLong("size") / 1e6) + " MB).", 0); return; }
+                cb.on("load", getString(R.string.u_search), 0); JSONObject r = Updater.check(MainActivity.this);
+                if (r == null) { cb.on("none", getString(R.string.u_none), 0); return; }
+                if (!go) { cb.on("new", getString(R.string.u_new, r.getString("tag").replaceAll("^v", ""), Math.round(r.optLong("size") / 1e6)), 0); return; }
                 Updater.install(MainActivity.this, r, cb);
-            } catch (Exception e) { cb.on("err", "Update fehlgeschlagen: " + e.getMessage(), 0); }
+            } catch (Exception e) { cb.on("err", getString(R.string.u_err, e.getMessage()), 0); }
         }).start(); }
         @JavascriptInterface public boolean pin() { AppWidgetManager m = getSystemService(AppWidgetManager.class); return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(MainActivity.this, SheepWidget.class), null, null); }
     }
