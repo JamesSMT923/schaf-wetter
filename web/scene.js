@@ -201,14 +201,46 @@ export class SheepScene {
     const nk = new T.Mesh(puff(8, 40, .42, .18, 6), wool); nk.scale.set(.34, .32, .32); nk.position.set(.1, .06, 0); this.neck.add(nk);
     const head = this.head = new T.Group(); head.position.set(.3, .14, 0); this.neck.add(head);
     const ball = (m, x, y, z, a, b, c, p = head) => { const q = new T.Mesh(new T.SphereGeometry(1, 20, 14), m); q.position.set(x, y, z); q.scale.set(a, b, c); q.castShadow = true; p.add(q); return q; };
-    ball(skin, .08, .01, 0, .25, .21, .185); ball(skin, .29, -.06, 0, .23, .14, .135); ball(dark, .5, -.05, 0, .035, .045, .07);
+    ball(skin, .08, .01, 0, .25, .21, .185); ball(skin, .29, -.06, 0, .23, .14, .135); this.nose = ball(dark, .5, -.05, 0, .035, .045, .07); this.noseM = [dark, new T.MeshLambertMaterial({ color: 0xd8343a, emissive: 0x9a1010, emissiveIntensity: .5 })];
     const cap = new T.Mesh(puff(7, 26, .5, .22, 9), wool); cap.scale.set(.15, .1, .15); cap.position.set(-.08, .17, 0); head.add(cap);
     this.lids = []; for (const z of [-1, 1]) { const e = ball(skin, -.03, .05, z * .25, .065, .045, .14); e.rotation.x = z * .45; ball(new T.MeshLambertMaterial({ color: 0xffffff }), .2, .065, z * .135, .05, .055, .035); ball(new T.MeshBasicMaterial({ color: 0x140d08 }), .222, .065, z * .158, .028, .033, .02); const l = ball(skin, .2, .068, z * .138, .056, .06, .045); this.lids.push(l); }
     this.legs = []; [[.48, .24], [.48, -.24], [-.5, .24], [-.5, -.24]].forEach(([x, z], i) => { const g = new T.Group(); g.position.set(x, -.34, z); const a = new T.Mesh(new T.CylinderGeometry(.085, .065, .5, 10), skin); a.position.y = -.24; const h = new T.Mesh(new T.CylinderGeometry(.075, .09, .1, 10), dark); h.position.y = -.5; g.add(a, h); this.body.add(g); this.legs.push(g); g.userData.o = [0, .5, .5, 0][i]; });
     s.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } });
     const zt = canvasTex(64, 64, g => { g.font = '900 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = '#33506e'; g.strokeText('Z', 32, 34); g.fillStyle = '#fff'; g.fillText('Z', 32, 34); });
     this.zs = [0, 1, 2, 3, 4].map(i => { const q = new T.Sprite(new T.SpriteMaterial({ map: zt, transparent: true, depthWrite: false })); this.pivot.add(q); return q; });
+    this.wear(); this.ach = new T.Sprite(new T.SpriteMaterial({ map: canvasTex(256, 72, g => { this.achG = g; }), transparent: true, depthWrite: false })); this.ach.visible = false; this.pivot.add(this.ach);
   }
+  // Outfits (app only): beanie, scarf, sunglasses, rain hat, party hat. Head axes: +x forward, +y up, z sideways.
+  wear() { this.v3 = new T.Vector3();
+    const L = c => new T.MeshLambertMaterial({ color: c }), G = (p, ...m) => { const g = new T.Group(); m.forEach(x => g.add(x)); g.visible = false; p.add(g); return g; }, M = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; return m; };
+    const red = L(0xd9322e), wh = L(0xf8f4ec), yel = L(0xf5c518), blk = new T.MeshPhongMaterial({ color: 0x15171c, shininess: 90, specular: 0x8899aa });
+    const cap = M(new T.SphereGeometry(1, 24, 12, 0, TAU, 0, Math.PI / 2), red, -.03, .12, 0); cap.scale.set(.215, .2, .215);
+    const rim = M(new T.TorusGeometry(.2, .04, 10, 28), wh, -.03, .13, 0); rim.rotation.x = Math.PI / 2; const pom = M(new T.SphereGeometry(.06, 14, 10), wh, -.03, .33, 0);
+    this.fit = { beanie: G(this.head, cap, rim, pom) };
+    const crown = M(new T.CylinderGeometry(.13, .17, .15, 24), yel, -.03, .25, 0), brim = M(new T.CylinderGeometry(.27, .25, .025, 30), yel, -.01, .18, 0); brim.rotation.z = -.12;
+    this.fit.rainhat = G(this.head, crown, brim);
+    const lens = z => { const m = M(new T.CylinderGeometry(.068, .068, .02, 20), blk, .245, .072, z * .132); m.rotation.z = Math.PI / 2; return m; }, br = M(new T.BoxGeometry(.02, .016, .13), blk, .25, .08, 0);
+    const arm = z => M(new T.BoxGeometry(.2, .014, .014), blk, .14, .08, z * .2);
+    this.fit.glasses = G(this.head, lens(-1), lens(1), br, arm(-1), arm(1));
+    const ring = M(new T.TorusGeometry(.3, .085, 12, 30), red, -.12, -.02, 0); ring.rotation.y = Math.PI / 2; ring.rotation.x = .25; ring.scale.set(1, 1.1, 1);
+    const end = M(new T.BoxGeometry(.13, .34, .06), red, -.06, -.26, .27); end.rotation.z = .15; const st = M(new T.BoxGeometry(.132, .06, .062), wh, -.05, -.36, .27); st.rotation.z = .15;
+    this.fit.scarf = G(this.neck, ring, end, st);
+    const cone = M(new T.ConeGeometry(.16, .44, 20), L(0x3a7bd5), -.03, .34, 0), ball2 = M(new T.SphereGeometry(.055, 12, 8), yel, -.03, .57, 0);
+    this.fit.party = G(this.head, cone, ball2);
+  }
+  outfit(list = []) { for (const k in this.fit) this.fit[k].visible = list.includes(k); }
+  // Pollen: red nose and a sneeze every few seconds (app only). word = text of the sneeze bubble.
+  pollen(on, word = 'Achoo!') { this.pol = !!on; this.nose.material = this.noseM[on ? 1 : 0]; this.nose.scale.set(on ? .05 : .035, on ? .055 : .045, on ? .08 : .07);
+    if (on && this.achW !== word) { this.achW = word; const g = this.achG, c = g.canvas; g.clearRect(0, 0, c.width, c.height); g.font = '900 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = '#7a2030'; g.strokeText(word, 128, 38, 240); g.fillStyle = '#fff'; g.fillText(word, 128, 38, 240); this.ach.material.map.needsUpdate = true; }
+    if (!on) this.ach.visible = false; }
+  // Real moon phase for the live scene: p 0 = new, .25 first quarter, .5 full, .75 last quarter. null = the classic crescent.
+  phase(p) { if (!this.moonDef) this.moonDef = this.moon.geometry; if (p == null) { this.moon.geometry = this.moonDef; this.moon.visible = true; this.moon.rotation.z = -.35; return; }
+    const lit = (1 - Math.cos(p * TAU)) / 2; this.moon.visible = lit > .025; if (!this.moon.visible) return;
+    const q = p < .5 ? p : 1 - p, sx = p < .5 ? 1 : -1, r = .85, a = r * Math.cos(q * TAU), sh = new T.Shape(), N = 36;
+    for (let i = 0; i <= N; i++) { const th = -Math.PI / 2 + Math.PI * i / N; sh[i ? 'lineTo' : 'moveTo'](sx * r * Math.cos(th), r * Math.sin(th)); }
+    for (let i = N - 1; i > 0; i--) { const th = -Math.PI / 2 + Math.PI * i / N; sh.lineTo(sx * a * Math.cos(th), r * Math.sin(th)); }
+    const g = new T.ExtrudeGeometry(sh, { depth: .14, bevelEnabled: true, bevelSize: Math.min(.09, .04 + lit * .1), bevelThickness: .1, bevelSegments: 4 }); g.translate(0, 0, -.07);
+    if (this.moon.geometry !== this.moonDef) this.moon.geometry.dispose(); this.moon.geometry = g; this.moon.rotation.z = -.35 * sx * 0 - .2; }
   sky() {
     this.sunG = new T.Group(); this.sunG.position.set(-2.9, 5.0, -.6); this.pivot.add(this.sunG);
     const y = new T.MeshLambertMaterial({ color: 0xffc21a, emissive: 0xd98200, emissiveIntensity: .55 }), y2 = new T.MeshLambertMaterial({ color: 0xffa312, emissive: 0xd97800, emissiveIntensity: .5 });
@@ -251,7 +283,7 @@ export class SheepScene {
     this.fogS.forEach((q, i) => { q.visible = !!w.fog || (!!w.sand && i < 14) || (!!w.dew && i < 6); q.material.color.set(w.sand ? 0xd2a55e : night ? 0x9fb0d0 : 0xf4f7fa); });
     this.bolts.forEach(b => b.visible = false);
   }
-  update(sec) {
+  update(sec) { this.tsec = sec;
     const w = this.w, L = LOOPS[this.inHut ? 'hut' : w.sheep], T0 = fract(sec / L) * L, t = fract(sec / (L / 2)), S = (k, o = 0) => Math.sin(TAU * (k * t + o)), put = (I, i, x, y, z, rx, ry, rz, sx, sy = sx, sz = sx) => { const O = this.O; O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.set(sx, sy, sz); O.updateMatrix(); I.setMatrixAt(i, O.matrix); };
     // sky
     this.rays.rotation.z = t * TAU / 6; this.sunG.position.y = 5 + .06 * S(1); this.moon.rotation.y = .28 * S(1); this.moonG.position.y = 5 + .06 * S(1);
@@ -295,6 +327,9 @@ export class SheepScene {
     b.position.y = .9 - .2 * back - .2 * front + hop + jump * .55 - .16 * splay; b.rotation.x = splay * .28 * Math.sin(T * 9); b.rotation.z = .3 * (back - front) + (hop ? .05 : 0) + jump * .12;
     const br = 1 + .018 * Math.sin(T * TAU * .3 * (lid && back ? 1 : 0)); this.B.scale.set(.96, .6 * br, .6 * br);
     this.neck.rotation.z = neck; this.neck.rotation.y = yaw * .45; this.head.rotation.y = yaw * .55; this.head.rotation.z = .1 * Math.max(0, -neck);
+    if (this.pol) { const c = (this.tsec || 0) % 7, wind = smooth(5.1, 5.9, c) * (1 - smooth(5.9, 5.95, c)), jerk = smooth(5.9, 5.98, c) * (1 - smooth(6.05, 6.6, c));
+      this.head.rotation.z += .3 * wind - .5 * jerk; this.neck.rotation.z += .12 * wind - .2 * jerk; const v = this.v3; this.nose.getWorldPosition(v); this.pivot.worldToLocal(v);
+      this.ach.visible = c > 5.92 && c < 6.9; if (this.ach.visible) { const k = smooth(5.92, 6.2, c); this.ach.position.set(v.x + .2, v.y + .55 + .3 * k, v.z + .45); this.ach.scale.set(1.6 * k + .1, .45 * k + .03, 1); this.ach.material.opacity = 1 - smooth(6.5, 6.9, c); } }
     this.tail.rotation.y = .5 * Math.sin(T * 9) * (hop ? 1 : .35);
     this.legs.forEach((g, i) => { const f = i < 2, k = f ? front : back; g.rotation.z = (f ? 1.4 : 1.45) * k + jump * (f ? .75 : -.75) + hop * (f ? .9 : -.9); g.position.y = -.34 - .06 * k; g.rotation.x = splay * (i % 2 ? -1 : 1); });
     this.lids.forEach(l => { l.visible = lid > .5; });
