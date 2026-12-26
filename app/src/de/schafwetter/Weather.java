@@ -5,42 +5,71 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 
-/** Holt Wetter von Open-Meteo (ohne Konto, ohne Schlüssel) und übersetzt es in die 12 Szenen. */
+/** Fetches weather from Open-Meteo (no account, no key) and maps it onto the 17 scenes. */
 final class Weather {
     private Weather() {}
 
     static String get(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setUseCaches(false);
-        // Ohne das schickt Android "Dalvik/… (Linux; Android 14; <Handymodell> Build/…)" mit, also Gerät und Systemstand
-        c.setRequestProperty("User-Agent", "Schaf-Wetter"); c.setRequestProperty("Accept-Language", "de");
+        // Without this Android sends "Dalvik/… (Linux; Android 14; <phone model> Build/…)", i.e. device and OS version
+        c.setRequestProperty("User-Agent", "WeatherSheep"); c.setRequestProperty("Accept-Language", lang());
         try {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
-                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 1 << 20) throw new IOException("Antwort zu groß"); }
+                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 1 << 20) throw new IOException("response too large"); }
                 return new String(o.toByteArray(), StandardCharsets.UTF_8);
             }
         } finally { c.disconnect(); }
     }
 
+    /** Device language for place names, "de" or "en" style ISO code */
+    static String lang() { String l = java.util.Locale.getDefault().getLanguage(); return l.isEmpty() ? "en" : l; }
+
+    static final String[][] HOURLY = {{"temp", "temperature_2m"}, {"feels", "apparent_temperature"}, {"rain", "precipitation"}, {"pop", "precipitation_probability"}, {"wind", "wind_speed_10m"}, {"gust", "wind_gusts_10m"},
+            {"hum", "relative_humidity_2m"}, {"dew", "dew_point_2m"}, {"press", "pressure_msl"}, {"uv", "uv_index"}, {"cloud", "cloud_cover"}, {"vis", "visibility"}, {"soil", "soil_temperature_0cm"}},
+        HOURLY_AIR = {{"aqi", "european_aqi"}, {"pm25", "pm2_5"}, {"pm10", "pm10"}, {"o3", "ozone"}, {"no2", "nitrogen_dioxide"}, {"dust", "dust"}, {"p_erle", "alder_pollen"}, {"p_birke", "birch_pollen"}, {"p_gras", "grass_pollen"}, {"p_beifuss", "mugwort_pollen"}, {"p_ambrosia", "ragweed_pollen"}};
+    private static String names(String[][] m) { StringBuilder b = new StringBuilder(); for (String[] k : m) b.append(b.length() > 0 ? "," : "").append(k[1]); return b.toString(); }
+
     static JSONObject fetch(double lat, double lon) throws IOException, JSONException {
-        // Auf zwei Stellen gerundet (etwa 1 km), genauer braucht es fürs Wetter nicht
+        // Rounded to two decimals (about 1 km); weather needs no more precision
         String at = String.format(java.util.Locale.ROOT, "latitude=%.2f&longitude=%.2f", lat, lon);
         String w = get("https://api.open-meteo.com/v1/forecast?" + at
                 + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,weather_code,soil_temperature_0cm"
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,wind_gusts_10m_max,uv_index_max,precipitation_sum,precipitation_probability_max"
+                + "&hourly=" + names(HOURLY) + "&past_hours=24&forecast_hours=48"
                 + "&timezone=auto&timeformat=unixtime&forecast_days=4");
-        JSONObject air = null;
-        try { air = new JSONObject(get("https://air-quality-api.open-meteo.com/v1/air-quality?" + at
-                + "&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,dust,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen")).optJSONObject("current"); }
-        catch (IOException | JSONException e) { /* Luftwerte sind nur Zugabe */ }
-        return parse(new JSONObject(w), air, System.currentTimeMillis());
+        JSONObject air = null, airH = null;
+        try { JSONObject q = new JSONObject(get("https://air-quality-api.open-meteo.com/v1/air-quality?" + at
+                + "&current=european_aqi,pm10,pm2_5,nitrogen_dioxide,ozone,dust,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen"
+                + "&hourly=" + names(HOURLY_AIR) + "&past_hours=24&forecast_hours=48&timeformat=unixtime")); air = q.optJSONObject("current"); airH = q.optJSONObject("hourly"); }
+        catch (IOException | JSONException e) { /* air values are a bonus */ }
+        JSONObject o = parse(new JSONObject(w), air, System.currentTimeMillis());
+        o.put("h", hourly(new JSONObject(w).optJSONObject("hourly"), airH));
+        return o;
+    }
+
+    /** Hourly history and forecast (yesterday to the day after tomorrow) for the charts: {"t":[unix…], "temp":[…], …} */
+    static JSONObject hourly(JSONObject h, JSONObject air) throws JSONException {
+        JSONObject o = new JSONObject(); if (h == null || h.optJSONArray("time") == null) return o;
+        JSONArray t = h.getJSONArray("time"); o.put("t", t);
+        for (String[] k : HOURLY) copy(h, k, o, t, null);
+        if (air != null && air.optJSONArray("time") != null) for (String[] k : HOURLY_AIR) copy(air, k, o, t, air.getJSONArray("time"));
+        return o;
+    }
+    /** Copies one series, aligned to the forecast time axis, rounded to one decimal; missing values become null */
+    private static void copy(JSONObject src, String[] k, JSONObject o, JSONArray t, JSONArray st) throws JSONException {
+        JSONArray v = src.optJSONArray(k[1]); if (v == null) return; JSONArray r = new JSONArray(); boolean any = false;
+        java.util.Map<Long, Integer> at = new java.util.HashMap<>(); if (st != null) for (int i = 0; i < st.length(); i++) at.put(st.getLong(i), i);
+        for (int i = 0; i < t.length(); i++) { Integer j = st == null ? Integer.valueOf(i) : at.get(t.getLong(i));
+            if (j == null || j >= v.length() || v.isNull(j)) r.put(JSONObject.NULL); else { r.put(Math.round(v.getDouble(j) * 10) / 10.0); any = true; } }
+        if (any) o.put(k[0], r);
     }
 
     static JSONObject parse(JSONObject j, double dust, long now) throws JSONException { return parse(j, new JSONObject().put("dust", dust), now); }
 
-    /** Antwort von Open-Meteo in das kompakte Format, das Widget und App lesen. */
+    /** Turns the Open-Meteo answer into the compact format that widget and app read. */
     static JSONObject parse(JSONObject j, JSONObject air, long now) throws JSONException {
         JSONObject cur = j.getJSONObject("current"), d = j.getJSONObject("daily"), o = new JSONObject();
         if (air == null) air = new JSONObject();
@@ -49,7 +78,7 @@ final class Weather {
         boolean morning = s > up - 7200 && s < up + 10800 || s > up2 - 7200 && s < up2 + 10800;
         o.put("at", now).put("off", j.optLong("utc_offset_seconds", 0)).put("temp", t);
         o.put("scene", scene(cur.getInt("weather_code"), cur.optDouble("wind_gusts_10m", 0), air.optDouble("dust", 0), t, dew, soil, wind, morning));
-        // Werte für die Detailansicht in der App (fehlende Werte bleiben einfach weg)
+        // Values for the details view in the app (missing values are simply left out)
         JSONObject x = new JSONObject();
         String[][] m = {{"feels", "apparent_temperature"}, {"hum", "relative_humidity_2m"}, {"dew", "dew_point_2m"}, {"rain", "precipitation"}, {"cloud", "cloud_cover"}, {"press", "pressure_msl"},
                 {"wind", "wind_speed_10m"}, {"wdir", "wind_direction_10m"}, {"gust", "wind_gusts_10m"}, {"uv", "uv_index"}, {"vis", "visibility"}, {"soil", "soil_temperature_0cm"}};
@@ -73,7 +102,7 @@ final class Weather {
 
     static String scene(int c, double gust, double dust) { return scene(c, gust, dust, 10, -99, 10, 99, false); }
 
-    /** WMO-Wettercode, Böen (km/h), Staub (µg/m³), Luft-, Tau- und Bodentemperatur (°C), Wind (km/h) auf eine Szene abbilden. */
+    /** Maps WMO weather code, gusts (km/h), dust (µg/m³), air, dew point and ground temperature (°C) and wind (km/h) onto a scene. */
     static String scene(int c, double gust, double dust, double t, double dew, double soil, double wind, boolean morning) {
         if (c >= 95) return "thunder";
         if (c == 75 || c == 86) return "heavysnow";
@@ -98,7 +127,7 @@ final class Weather {
     }
 
     static JSONArray search(String q) throws IOException, JSONException {
-        JSONArray r = new JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=de&format=json&name=" + URLEncoder.encode(q, "UTF-8"))).optJSONArray("results"), o = new JSONArray();
+        JSONArray r = new JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=8&language=" + lang() + "&format=json&name=" + URLEncoder.encode(q, "UTF-8"))).optJSONArray("results"), o = new JSONArray();
         if (r != null) for (int i = 0; i < r.length(); i++) { JSONObject x = r.getJSONObject(i);
             o.put(new JSONObject().put("name", x.getString("name")).put("sub", (x.optString("admin1", "") + ", " + x.optString("country", "")).replaceAll("^, |, $", "")).put("lat", x.getDouble("latitude")).put("lon", x.getDouble("longitude"))); }
         return o;
