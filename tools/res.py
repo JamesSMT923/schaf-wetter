@@ -64,9 +64,9 @@ F = {
 }
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
 # Je Szene und Tageszeit: animiertes WebP plus ProgressBar, die es im Launcher von selbst abspielt
-for s in 'sunny windy storm cloudy rain heavyrain thunder snow heavysnow sleet fog sand'.split():
-    for d in 'dn':
-        n = f'{s}_{d}'
+HUT = 'rain heavyrain thunder sleet glaze'.split()  # zweites Szenario mit Hütte
+for s in 'sunny partly windy storm cloudy overcast rain heavyrain thunder snow heavysnow sleet fog sand frost glaze dew'.split():
+    for n in [f'{s}_{d}{h}' for d in 'dn' for h in (['', '_h'] if s in HUT else [''])]:
         F[f'app/res/drawable/a_{n}.xml'] = f'<?xml version="1.0" encoding="utf-8"?>\n<animated-image {NS} android:src="@drawable/s_{n}" android:repeatCount="-1" android:autoStart="false"/>'
         F[f'app/res/layout/s_{n}.xml'] = f'<?xml version="1.0" encoding="utf-8"?>\n<ProgressBar {NS} android:layout_width="match_parent" android:layout_height="match_parent" android:minWidth="48dp" android:minHeight="48dp" android:maxWidth="4000dp" android:maxHeight="4000dp" android:padding="0dp" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/a_{n}" android:indeterminateBehavior="repeat" android:indeterminateDuration="8000" android:importantForAccessibility="no"/>'
         # Purzelbaum beim Ortswechsel: läuft einmal (repeatCount 0) und bleibt auf dem letzten Bild stehen
