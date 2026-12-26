@@ -10,7 +10,9 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class SheepWidget extends AppWidgetProvider {
-    static final String NEXT = "de.schafwetter.NEXT", PREV = "de.schafwetter.PREV", REFRESH = "de.schafwetter.REFRESH";
+    static final String NEXT = "de.schafwetter.NEXT", PREV = "de.schafwetter.PREV", REFRESH = "de.schafwetter.REFRESH", HUT = "de.schafwetter.HUT";
+    /** Szenen, in denen das Schaf im zweiten Szenario in der Hütte sitzt (wie HUT in scene.js) */
+    static final java.util.Set<String> HUTS = new java.util.HashSet<>(Arrays.asList("rain", "heavyrain", "thunder", "sleet", "glaze"));
     private static final int[] DAY = {R.id.day0, R.id.day1, R.id.day2}, IC = {R.id.ic0, R.id.ic1, R.id.ic2}, T = {R.id.t0, R.id.t1, R.id.t2};
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -26,14 +28,22 @@ public class SheepWidget extends AppWidgetProvider {
         if (NEXT.equals(a) || PREV.equals(a)) {
             int n = Store.cities(c).length(); if (n == 0) return;
             Store.p(c).edit().putInt("w" + id, Math.floorMod(Store.p(c).getInt("w" + id, 0) + (NEXT.equals(a) ? 1 : -1), n)).commit();
-            AppWidgetManager m = AppWidgetManager.getInstance(c);
-            if (Store.p(c).getBoolean("still", false)) { m.updateAppWidget(id, views(c, id, false)); return; }
-            // Wie im Original schlägt die Insel beim Ortswechsel einen Purzelbaum: erst den einmal laufenden Clip zeigen, dann die Schleife
-            m.updateAppWidget(id, views(c, id, false, NEXT.equals(a) ? "_f1" : "_f2"));
-            PendingResult r = goAsync();
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { m.updateAppWidget(id, views(c, id, false)); r.finish(); }, 1100);
-        } else if (REFRESH.equals(a)) { updateAll(c, true); RefreshJob.schedule(c); RefreshJob.now(c); }
+            flip(c, id, NEXT.equals(a) ? "_f1" : "_f2", false);
+        } else if (HUT.equals(a)) {
+            // Tipp auf die Insel: Purzelbaum und Wechsel zwischen normalem Szenario und Szenario mit Hütte
+            Store.p(c).edit().putBoolean("hut", !Store.p(c).getBoolean("hut", false)).commit();
+            flip(c, id, "_f2", false);
+        } else if (REFRESH.equals(a)) { flip(c, id, "_f1", true); RefreshJob.schedule(c); RefreshJob.now(c); }
         else super.onReceive(c, i);
+    }
+
+    /** Wie im Original schlägt die Insel einen Purzelbaum: erst den einmal laufenden Clip zeigen, dann die Schleife */
+    private void flip(Context c, int id, String clip, boolean loading) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        if (Store.p(c).getBoolean("still", false)) { m.updateAppWidget(id, views(c, id, loading)); return; }
+        m.updateAppWidget(id, views(c, id, loading, clip));
+        PendingResult r = goAsync();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { m.updateAppWidget(id, views(c, id, loading && Store.busy)); r.finish(); }, 1100);
     }
 
     static void updateAll(Context c, boolean loading) {
@@ -59,7 +69,7 @@ public class SheepWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.idx, n > 1 ? (i + 1) + "/" + n : "");
         int many = n > 1 ? android.view.View.VISIBLE : android.view.View.GONE; v.setViewVisibility(R.id.prev, many); v.setViewVisibility(R.id.next, many);
         v.setOnClickPendingIntent(R.id.prev, send(c, PREV, id)); v.setOnClickPendingIntent(R.id.next, send(c, NEXT, id)); v.setOnClickPendingIntent(R.id.refresh, send(c, REFRESH, id));
-        v.setOnClickPendingIntent(R.id.gear, open(c, "orte")); v.setOnClickPendingIntent(R.id.city, open(c, "orte")); v.setOnClickPendingIntent(R.id.scene, open(c, "live"));
+        v.setOnClickPendingIntent(R.id.gear, open(c, "orte")); v.setOnClickPendingIntent(R.id.city, open(c, "orte")); v.setOnClickPendingIntent(R.id.scene, send(c, HUT, id)); v.setOnClickPendingIntent(R.id.temp, open(c, "details")); v.setOnClickPendingIntent(R.id.hilo, open(c, "details")); v.setOnClickPendingIntent(R.id.stand, open(c, "live"));
 
         String scene = "sunny"; boolean night = false;
         if (d != null) {
@@ -75,7 +85,7 @@ public class SheepWidget extends AppWidgetProvider {
             for (; s < 3; s++) { v.setTextViewText(DAY[s], ""); v.setTextViewText(T[s], ""); v.setImageViewResource(IC[s], android.R.color.transparent); }
         }
         v.setTextViewText(R.id.stand, loading ? "Lade …" : d != null ? "Stand " + android.text.format.DateFormat.getTimeFormat(c).format(new Date(d.optLong("at"))) : city == null ? "Zahnrad antippen, Ort suchen" : "Noch keine Daten");
-        String key = scene + (night ? "_n" : "_d"); v.removeAllViews(R.id.scene);
+        String key = scene + (night ? "_n" : "_d") + (Store.p(c).getBoolean("hut", false) && HUTS.contains(scene) ? "_h" : ""); v.removeAllViews(R.id.scene);
         if (Store.p(c).getBoolean("still", false)) { RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.s_still); s.setImageViewResource(R.id.still, res(c, "drawable", "s_" + key)); v.addView(R.id.scene, s); }
         else v.addView(R.id.scene, new RemoteViews(c.getPackageName(), res(c, "layout", "s_" + key + flip)));
         return v;
