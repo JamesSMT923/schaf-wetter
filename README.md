@@ -27,5 +27,6 @@ Dazu nach `tools/`: `android.jar` (Android-SDK, Plattform 35), dieselbe oder ein
 Wetterdaten: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). three.js: MIT-Lizenz.
 
 ## Versionen
+- 1.1.1 (26.12.2026): Datenschutz: Wetterabruf schickt kein Handymodell mehr mit (eigener User-Agent „Schaf-Wetter“), Koordinaten auf zwei Stellen (etwa 1 km) gerundet.
 - 1.1 (26.12.2026): Schaf verhält sich wie im Original: grast (Sonne, Wolken, Gewitter, Schneeregen), schläft unter dem Baum mit fünf „Z“ und schreckt hoch (Wind, Regen, Schnee, Nebel), dreht eine Runde mit Trinken am Teich (Sturm, Starkregen, starker Schnee, Sand). Szenen dauern 14 s, 19,7 s bzw. 11,7 s wie die Original-Animationen. Beim Ortswechsel mit den Pfeilen schlägt die Insel auch im Widget einen Purzelbaum (Clips aus `tools/flips.sh`, laufen einmal, danach die Schleife).
 - 1.0 (26.12.2026): erste Version.
