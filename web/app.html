@@ -1,0 +1,50 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Schaf-Wetter</title>
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0;overflow:hidden;font:16px/1.35 Roboto,system-ui,sans-serif;color:#fff;-webkit-tap-highlight-color:transparent;user-select:none}
+body{--t:0px;--b:0px;background:linear-gradient(#5fb4ea,#bfe6fa);transition:background .6s}
+body.night{background:linear-gradient(#0e1a3c,#3b4f86)}body.wet{background:linear-gradient(#6d8296,#b4c3cf)}body.night.wet{background:linear-gradient(#141c2c,#3a475e)}body.sand{background:linear-gradient(#c89b5a,#ead2a0)}
+main{position:absolute;inset:0;padding:calc(var(--t) + 12px) 12px calc(var(--b) + 10px);display:flex;flex-direction:column;max-width:720px;margin:auto}
+header{display:flex;gap:8px;align-items:center;z-index:2}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.r{width:46px;height:46px;border-radius:50%;background:linear-gradient(#fff,#dfe6ea);box-shadow:0 3px 8px #0005;display:grid;place-items:center;flex:none}.r svg{width:25px;fill:#1d5c46}.spin svg{animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.bar{flex:1;height:46px;border-radius:9px;background:linear-gradient(#ff5274,#e31e55);box-shadow:0 5px 12px #0005;display:flex;align-items:center;font-weight:700}.bar b{flex:1;padding:0 14px;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar button{width:42px;height:46px}.bar svg{width:26px;fill:#fff}
+#now{position:absolute;right:20px;top:calc(var(--t) + 72px);text-align:right;font-weight:700;text-shadow:0 2px 8px #0008;z-index:1;pointer-events:none}#temp{font-size:58px;line-height:1}#hilo{font-size:20px}#txt{font-size:16px;font-weight:500}
+#stage{flex:1;position:relative;touch-action:none}#c{position:absolute;inset:0;width:100%;height:100%}
+#days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.d{height:122px;border-radius:12px;background:linear-gradient(#fffffff2,#dde7efe6);box-shadow:0 5px 12px #0004;color:#26323b;font-weight:700;position:relative;overflow:hidden}.d span{position:absolute;left:10px;top:7px}.d i{position:absolute;right:10px;bottom:7px;font-style:normal;font-size:15px}.d img{position:absolute;left:50%;top:50%;width:74px;transform:translate(-50%,-50%);animation:drop .9s cubic-bezier(.3,1.5,.6,1)}.d:nth-child(2) img{animation-duration:1.2s}.d:nth-child(3) img{animation-duration:1.5s}@keyframes drop{from{transform:translate(-50%,-190%)}}
+#stand{text-align:center;font-size:13px;text-shadow:0 1px 4px #0009;padding-top:8px}
+#sheet{position:absolute;inset:0;background:#f3f7f5;color:#1c2b25;z-index:5;padding:calc(var(--t) + 14px) 16px calc(var(--b) + 16px);overflow:auto;user-select:text}#sheet[hidden]{display:none}#sheet>div{max-width:620px;margin:auto}
+h1{font-size:26px;margin:0}h2{font-size:18px;margin:26px 0 8px}.top{display:flex;justify-content:space-between;align-items:center}form{display:flex;gap:8px}input[type=search]{flex:1;height:48px;border:2px solid #b9cbc2;border-radius:10px;padding:0 12px;font:16px Roboto,sans-serif;background:#fff;color:#1c2b25}.go{height:48px;padding:0 18px;border-radius:10px;background:#1d6b4f;color:#fff;font-weight:700}
+.row{display:flex;align-items:center;gap:6px;background:#fff;border-radius:10px;margin:6px 0;padding:4px 6px 4px 14px;min-height:52px}.row div{flex:1}.row small{display:block;color:#5a6b63}.row button{min-height:44px;padding:0 12px;color:#1d6b4f;font-weight:700;border-radius:8px}.row button.x{color:#b3203f}.hit{width:100%;text-align:left}label.row{cursor:pointer}label input{width:24px;height:24px;accent-color:#1d6b4f;margin-right:10px}p{color:#46584f;margin:6px 0}
+</style></head><body><main>
+<header><button class=r id=re aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button><button class=r id=ge aria-label="Orte und Einstellungen"><svg viewBox="0 0 24 24"><path d="M3 6h10v2H3zm14 0h4v2h-4zM3 11h4v2H3zm8 0h10v2H11zM3 16h8v2H3zm12 0h6v2h-6zM13.500 4.500h3v5h-3zM7.500 9.500h3v5h-3zM11.500 14.500h3v5h-3z"/></svg></button>
+<div class=bar><b id=city></b><span id=idx></span><button id=up aria-label="Vorheriger Ort"><svg viewBox="0 0 24 24"><path d="M12 7l7 8H5z"/></svg></button><button id=dn aria-label="Nächster Ort"><svg viewBox="0 0 24 24"><path d="M12 17l7-8H5z"/></svg></button></div></header>
+<div id=now><div id=temp></div><div id=hilo></div><div id=txt></div></div><div id=stage><canvas id=c></canvas></div><div id=days></div><div id=stand></div></main>
+<section id=sheet hidden><div><div class=top><h1>Orte</h1><button class=go id=cl>Fertig</button></div>
+<h2>Ort suchen</h2><form id=fo><input type=search id=q placeholder="z. B. Brünn oder 38100" autocomplete=off enterkeyhint=search><button class=go>Suchen</button></form><div id=hits></div>
+<h2>Deine Orte (höchstens 7)</h2><div id=list></div>
+<h2>Widget</h2><button class=go id=pin>Auf den Startbildschirm legen</button><p id=pm></p>
+<label class=row><div>Standbild statt Animation<small>spart Akku, das Schaf bewegt sich dann nur in der App</small></div><input type=checkbox id=still></label><label class=row><div>Temperatur in Fahrenheit</div><input type=checkbox id=f></label>
+<p>Wetterdaten: Open-Meteo.com (CC BY 4.0). Übertragen werden nur Suchtext und Koordinaten deiner Orte, kein Gerätestandort.</p></div></section>
+<script type="module">
+import {SheepScene,WEATHER} from './scene.js';
+const $=i=>document.getElementById(i),N=window.Native;let st={cities:[]},i=0,sc,shown='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),deg=t=>Math.round(st.f?t*9/5+32:t)+'°';
+try{sc=new SheepScene($('c'),{pixelRatio:Math.min(devicePixelRatio,2)})}catch(e){$('stage').textContent='3D wird von diesem Gerät nicht unterstützt.'}
+const fit=()=>{const r=$('stage').getBoundingClientRect();if(sc&&r.width&&r.height)sc.size(r.width,r.height)};new ResizeObserver(fit).observe($('stage'));
+function paint(dir){const n=st.cities.length;i=n?(i%n+n)%n:0;const c=st.cities[i],d=c&&c.data;$('city').textContent=c?c.name:'Ort hinzufügen';$('idx').textContent=n>1?i+1+'/'+n:'';$('up').hidden=$('dn').hidden=n<2;
+ const k=d?d.scene:'sunny',nt=!!(d&&d.night),go=()=>{sc&&sc.set(k,nt);const w=WEATHER[k];document.body.className=(nt?'night ':'')+(w.sky==='none'?'wet':w.sand?'sand':'')};const key=k+nt;if(dir&&sc)sc.flip(dir,go);else if(key!==shown)go();shown=key;
+ $('temp').textContent=d?deg(d.temp)+(st.f?'F':'C'):'';$('txt').textContent=d?WEATHER[k].de:'';let h='',hl='';if(d){const day=s=>Math.floor((s+d.off)/86400),t=day(Date.now()/1000);const f=new Intl.DateTimeFormat('de',{weekday:'short',day:'numeric',month:'numeric',timeZone:'UTC'});
+  for(const x of d.days){const a=deg(x.lo)+'/'+deg(x.hi);if(day(x.t)===t)hl=a;else if(day(x.t)>t)h+=`<div class=d><span>${f.format((x.t+d.off)*1000).replace(',','')}</span><img src="i_${esc(x.scene)}.webp" alt="${esc(WEATHER[x.scene]?.de)}"><i>${a}</i></div>`}
+ }$('hilo').textContent=hl;$('days').innerHTML=h;$('stand').textContent=d?'Stand '+new Date(d.at).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'}):c?'Lade Wetter …':'';
+ $('list').innerHTML=st.cities.map((c,j)=>`<div class=row><div>${esc(c.name)}<small>${esc(c.sub)}</small></div>${j?`<button data-first=${j}>Nach oben</button>`:''}<button class=x data-del=${j}>Löschen</button></div>`).join('')||'<p>Noch kein Ort gespeichert.</p>';$('still').checked=!!st.still;$('f').checked=!!st.f}
+const step=d=>{if(st.cities.length>1){i+=d;paint(d)}};
+Object.assign(window,{state:s=>{st=s;paint()},insets:(t,b)=>{document.body.style.setProperty('--t',t+'px');document.body.style.setProperty('--b',b+'px')},busy:(b,ok)=>{$('re').classList.toggle('spin',b);if(!b&&ok===false&&st.cities.length)$('stand').textContent='Abruf fehlgeschlagen. Internetverbindung prüfen, dann oben links neu laden.'},
+ show:p=>{$('sheet').hidden=!(p==='orte'||!st.cities.length)},back:()=>{if($('sheet').hidden)return false;$('sheet').hidden=true;return true},
+ found:(q,r)=>{if(q!==$('q').value.trim())return;$('hits').innerHTML=r===null?'<p>Suche fehlgeschlagen. Bist du online?</p>':r.length?r.map((x,j)=>`<button class="row hit" data-hit=${j}><div>${esc(x.name)}<small>${esc(x.sub)}</small></div></button>`).join(''):'<p>Nichts gefunden.</p>';hits=r||[]}});let hits=[];
+$('re').onclick=()=>N?.refresh();$('ge').onclick=()=>show('orte');$('city').onclick=()=>show('orte');$('cl').onclick=back;$('up').onclick=()=>step(-1);$('dn').onclick=()=>step(1);
+$('fo').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q.length<2)return;$('q').blur();$('hits').innerHTML='<p>Suche …</p>';N?.search(q)};
+$('hits').onclick=e=>{const b=e.target.closest('[data-hit]');if(!b)return;if(st.cities.length>=7){$('hits').innerHTML='<p>Sieben Orte sind das Maximum. Lösch zuerst einen.</p>';return}N?.add(JSON.stringify(hits[b.dataset.hit]));$('hits').innerHTML='';$('q').value=''};
+$('list').onclick=e=>{const b=e.target;if(b.dataset.del)N?.remove(+b.dataset.del);if(b.dataset.first)N?.first(+b.dataset.first)};
+$('still').onchange=e=>N?.set('still',e.target.checked);$('f').onchange=e=>N?.set('f',e.target.checked);$('pin').onclick=()=>{$('pm').textContent=N?.pin()?'Bestätige die Abfrage von Android.':'Dein Launcher kann das nicht automatisch. Halte eine freie Stelle auf dem Startbildschirm gedrückt und wähle Widgets, Schaf-Wetter.'};
+let y0=null;$('stage').onpointerdown=e=>y0=e.clientY;$('stage').onpointerup=e=>{if(y0!==null&&Math.abs(e.clientY-y0)>45)step(e.clientY<y0?1:-1);y0=null};
+let last=0;const loop=t=>{requestAnimationFrame(loop);if(sc&&!document.hidden&&$('sheet').hidden&&t-last>15){last=t;sc.render(t/1000)}};requestAnimationFrame(loop);paint();N?.ready();
+</script></body></html>

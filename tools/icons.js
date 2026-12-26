@@ -1,0 +1,4 @@
+const {chromium}=require('playwright');const fs=require('fs'),http=require('http'),path=require('path');
+(async()=>{const root=path.join(__dirname,'../web');const srv=http.createServer((q,r)=>{const f=path.join(root,q.url.split('?')[0]);r.setHeader('content-type',f.endsWith('js')?'text/javascript':'text/html');fs.createReadStream(f).on('error',()=>{r.statusCode=404;r.end()}).pipe(r)}).listen(0);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto(`http://localhost:${srv.address().port}/icons.html`);await p.waitForFunction('window.ready');const o=await p.evaluate('go()');for(const k in o)fs.writeFileSync(`${path.join(__dirname,'../app/res')}/drawable-nodpi/${k}.png`,Buffer.from(o[k],'base64'));await b.close();srv.close()})();
