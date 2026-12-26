@@ -2,12 +2,16 @@
 // Jede Szene ist periodisch mit LOOPS[Verhalten des Schafs] Sekunden, damit gerenderte Widget-Animationen nahtlos laufen.
 import * as T from './three.module.min.js';
 
-export const LOOPS = { eat: 14, sleep: 59 / 3, walk: 35 / 3 };
+export const LOOPS = { eat: 14, sleep: 59 / 3, walk: 35 / 3, slip: 10, hut: 6 };
+// Szenen, in denen das Schaf im zweiten Szenario in seiner Hütte sitzt
+export const HUT = ['rain', 'heavyrain', 'thunder', 'sleet', 'glaze'];
 export const WEATHER = {
   sunny:     { de: 'Sonnig',          sky: 'full', clouds: 'none',  wind: .25, sheep: 'eat' },
+  partly:    { de: 'Heiter',          sky: 'full', clouds: 'few',   wind: .3,  sheep: 'eat' },
   windy:     { de: 'Windig',          sky: 'full', clouds: 'few',   wind: .9,  sheep: 'sleep', leaves: 10 },
   storm:     { de: 'Sturm',           sky: 'part', clouds: 'many',  wind: 1.8, sheep: 'walk', leaves: 26 },
-  cloudy:    { de: 'Bewölkt',         sky: 'part', clouds: 'many',  wind: .4,  sheep: 'eat' },
+  cloudy:    { de: 'Wolkig',          sky: 'part', clouds: 'many',  wind: .4,  sheep: 'eat' },
+  overcast:  { de: 'Bedeckt',         sky: 'none', clouds: 'rain',  wind: .4,  sheep: 'eat' },
   rain:      { de: 'Regen',           sky: 'none', clouds: 'rain',  wind: .6,  sheep: 'sleep', rain: 130 },
   heavyrain: { de: 'Starkregen',      sky: 'none', clouds: 'dark',  wind: 1.2, sheep: 'walk', rain: 330 },
   thunder:   { de: 'Gewitter',        sky: 'none', clouds: 'dark',  wind: 1.2, sheep: 'eat', rain: 220, bolt: true },
@@ -16,6 +20,9 @@ export const WEATHER = {
   sleet:     { de: 'Schneeregen',     sky: 'none', clouds: 'rain',  wind: .6,  sheep: 'eat', rain: 90, snow: 70, cover: .4 },
   fog:       { de: 'Nebel',           sky: 'part', clouds: 'none',  wind: .12, sheep: 'sleep', fog: true },
   sand:      { de: 'Sandsturm',       sky: 'part', clouds: 'sand',  wind: 1.5, sheep: 'walk', sand: true },
+  frost:     { de: 'Bodenfrost',      sky: 'full', clouds: 'none',  wind: .12, sheep: 'eat', frost: 1 },
+  glaze:     { de: 'Glatteis',        sky: 'none', clouds: 'rain',  wind: .5,  sheep: 'slip', rain: 110, frost: .75, ice: true },
+  dew:       { de: 'Tau',             sky: 'full', clouds: 'none',  wind: .1,  sheep: 'eat', dew: true },
 };
 
 const TAU = Math.PI * 2;
@@ -55,6 +62,8 @@ function puff(detail, n, rad, amp, seed) {
 
 const W = 5, D = 3.6, BASE = -1.25;
 const POND = { x: -3.15, z: -1.35, rx: 1.55, rz: 1.0, y: -.1 };
+const HUTP = { x: -.35, z: -1.25, w: 1.75, d: 2.5, h: 1.25 };
+const inHut = (x, z) => Math.abs(x - HUTP.x) < HUTP.w / 2 + .25 && Math.abs(z - HUTP.z) < HUTP.d / 2 + .2;
 const pondD = (x, z) => Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
 function ground(x, z) {
   const hill = (cx, cz, h, w) => h * Math.exp(-Math.pow(Math.hypot((x - cx) / w, (z - cz) / (w * .8)), 1.5));
@@ -66,7 +75,7 @@ function ground(x, z) {
 
 // Kürzester Drehweg zwischen zwei Blickrichtungen
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-const way = (a, b, hops, pts, face) => ({ a, b, hops, face, curve: new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], p[1], 0))) });
+const way = (a, b, hops, pts, face, o = {}) => ({ a, b, hops, face, ...o, curve: new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], p[1], 0))) });
 // Zeiten in Sekunden, Orte in Metern auf der Insel. Rechts vorn ist +x/+z.
 const CHOREO = {
   // grast an vier Stellen und hüpft dazwischen weiter
@@ -78,6 +87,11 @@ const CHOREO = {
   // dreht eine Runde: schaut sich um, geht nach vorn, dann zum Teich trinken
   walk: { at: [.16, .5], face: 0, go: [way(.05, 1.3, 4, [[.16, .5], [1.3, 1.05]]), way(2.05, 3.35, 4, [[1.3, 1.05], [1.35, 2.35]]), way(4.35, 7.4, 10, [[1.35, 2.35], [.2, 1.75], [-1.05, -.55]], 2.75), way(9.05, 11.6, 8, [[-1.05, -.55], [-.7, .25], [.16, .5]], 0)],
     head: [[1.4, 2.1, 'look'], [3.4, 4.4, 'back'], [7.55, 8.95, 'drink']] },
+  // Glatteis: hüpft los, rutscht mit gespreizten Beinen weg, schüttelt sich und tippelt vorsichtig zurück
+  slip: { at: [.16, .5], face: 0, go: [way(.3, 1.4, 4, [[.16, .5], [1.45, 1.0]]), way(1.4, 3.3, 0, [[1.45, 1.0], [.4, 1.55], [-.9, 1.75]], undefined, { slide: 1.4 }), way(5.6, 9.6, 14, [[-.9, 1.75], [-.6, 1.0], [.16, .5]], 0, { small: true })],
+    head: [[3.5, 4.4, 'shake'], [4.6, 5.4, 'look']] },
+  // Zweites Szenario: liegt trocken in der Hütte, schaut hinaus und blinzelt
+  hut: { at: [HUTP.x, HUTP.z + .15], face: -Math.PI / 2, go: [], head: [[.6, 1.9, 'look'], [2.8, 4.1, 'back']], rest: true },
 };
 
 export class SheepScene {
@@ -89,25 +103,28 @@ export class SheepScene {
     this.cam.position.set(0, 7.4, 25.4); this.cam.lookAt(0, 1.62, 0);
     this.world = new T.Group(); this.world.rotation.set(0, -.33, -.045); this.scene.add(this.world);
     this.pivot = new T.Group(); this.world.add(this.pivot);
-    this.snowU = { value: 0 }; this.sandU = { value: 0 }; this.dot = softDot();
-    this.lights(); this.island(); this.tree(); this.sheep(); this.sky(); this.particles();
+    this.snowU = { value: 0 }; this.sandU = { value: 0 }; this.frostU = { value: 0 }; this.dot = softDot();
+    this.lights(); this.island(); this.tree(); this.hut(); this.sheep(); this.sky(); this.particles();
     this.size(width, height); this.set('sunny', false);
   }
   size(w, h) { this.r.setSize(w, h, false); const a = w / h; this.cam.aspect = a; this.cam.fov = a >= 1.17 ? 24 : 2 * Math.atan(Math.tan(12 * Math.PI / 180) * 1.17 / a) * 180 / Math.PI; this.cam.updateProjectionMatrix(); }
 
   mat(o, snow = 0) { // Lambert mit optionaler Schnee- und Sandauflage auf nach oben zeigenden Flächen
     const m = new T.MeshLambertMaterial(o); if (!snow) return m; m.customProgramCacheKey = () => 'cover' + snow;
-    m.onBeforeCompile = s => { s.uniforms.uSnow = this.snowU; s.uniforms.uSand = this.sandU;
+    m.onBeforeCompile = s => { s.uniforms.uSnow = this.snowU; s.uniforms.uSand = this.sandU; s.uniforms.uFrost = this.frostU;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp; varying vec3 vP;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvUp = normalize(mat3(modelMatrix) * objectNormal).y;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = (modelMatrix * vec4(position,1.)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp; varying vec3 vP; uniform float uSnow; uniform float uSand;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp; varying vec3 vP; uniform float uSnow; uniform float uSand; uniform float uFrost;')
         .replace('#include <color_fragment>', `#include <color_fragment>
           float n = .5 + .25*sin(vP.x*3.1+sin(vP.z*2.7)) + .25*sin(vP.z*4.3+vP.x*1.3);
           float th = mix(1.15, ${snow.toFixed(2)}, uSnow);
           float c = smoothstep(th-.12, th+.12, vUp + (n-.5)*.35) * step(.01, uSnow);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93,.96,1.), c);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72,.55,.30), uSand*(.35+.4*clamp(vUp,0.,1.)));`); };
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72,.55,.30), uSand*(.35+.4*clamp(vUp,0.,1.)));
+          float gl = fract(sin(dot(floor(vP.xz*38.), vec2(12.9898,78.233)))*43758.5453);
+          float fr = uFrost * smoothstep(.15, .85, vUp + (n-.5)*.3) * (.6 + .4*gl);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.92,.98), fr*.78);`); };
     return m;
   }
   lights() {
@@ -142,6 +159,8 @@ export class SheepScene {
     // Teich
     const wt = canvasTex(256, 256, (q, w, h) => { const a = q.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); a.addColorStop(0, '#1c6fd6'); a.addColorStop(1, '#4fb2f2'); q.fillStyle = a; q.fillRect(0, 0, w, h); const r = rng(5); q.strokeStyle = '#cdeaff'; for (let i = 0; i < 26; i++) { q.globalAlpha = .15 + r() * .35; q.lineWidth = 2; q.beginPath(); const x = r() * w, y = r() * h; q.moveTo(x, y); q.quadraticCurveTo(x + 14, y - 5, x + 30, y); q.stroke(); } });
     this.water = new T.Mesh(new T.CircleGeometry(1.06, 48), new T.MeshPhongMaterial({ map: wt, shininess: 90, specular: 0x99bbdd })); this.water.rotation.x = -Math.PI / 2; this.water.scale.set(POND.rx, POND.rz, 1); this.water.position.set(POND.x, POND.y, POND.z); this.water.receiveShadow = true; this.pivot.add(this.water);
+    const it = canvasTex(256, 256, (q, w, h) => { const a = q.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2); a.addColorStop(0, 'rgba(214,236,250,.92)'); a.addColorStop(1, 'rgba(240,250,255,.97)'); q.fillStyle = a; q.beginPath(); q.arc(w / 2, h / 2, w / 2, 0, 7); q.fill(); const r = rng(13); q.strokeStyle = 'rgba(255,255,255,.95)'; q.lineWidth = 1.6; for (let i = 0; i < 14; i++) { let x = w / 2 + (r() - .5) * 120, y = h / 2 + (r() - .5) * 120; q.beginPath(); q.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - .5) * 70; y += (r() - .5) * 70; q.lineTo(x, y); } q.stroke(); } });
+    this.ice = new T.Mesh(new T.CircleGeometry(1.08, 48), new T.MeshPhongMaterial({ map: it, transparent: true, shininess: 140, specular: 0xffffff })); this.ice.rotation.x = -Math.PI / 2; this.ice.scale.set(POND.rx, POND.rz, 1); this.ice.position.set(POND.x, POND.y + .02, POND.z); this.ice.receiveShadow = true; this.pivot.add(this.ice);
     this.rings = []; for (let i = 0; i < 9; i++) { const q = new T.Mesh(new T.RingGeometry(.9, 1, 28), new T.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, depthWrite: false })); q.rotation.x = -Math.PI / 2; const a = r() * TAU, d = Math.sqrt(r()) * .72; q.position.set(POND.x + Math.cos(a) * d * POND.rx, POND.y + .015, POND.z + Math.sin(a) * d * POND.rz); q.userData.o = r(); this.pivot.add(q); this.rings.push(q); }
     // Schatten unter der schwebenden Insel
     const st = canvasTex(256, 256, (q) => { const a = q.createRadialGradient(128, 128, 20, 128, 128, 126); a.addColorStop(0, 'rgba(0,0,0,.5)'); a.addColorStop(.55, 'rgba(0,0,0,.3)'); a.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = a; q.fillRect(0, 0, 256, 256); });
@@ -157,6 +176,21 @@ export class SheepScene {
     this.leafMat = this.mat({ color: 0x3f9a2c, map: leaf }, .45); this.leafMat2 = this.mat({ color: 0x57b035, map: leaf }, .45);
     const gs = [puff(14, 60, .42, .2, 1), puff(14, 60, .42, .2, 2)]; this.crown = [];
     [[-.05, 3.35, -.1, 1.12], [-.85, 2.85, .15, .78], [.82, 3.0, .1, .82], [.2, 2.75, .65, .72], [-.35, 3.95, .1, .72], [.55, 3.8, -.1, .68], [-1.2, 1.95, .25, .4], [1.12, 2.2, .2, .5]].forEach(([x, y, z, s], i) => { const m = new T.Mesh(gs[i % 2], i % 3 ? this.leafMat : this.leafMat2); m.position.set(x, y, z); m.scale.setScalar(s); m.rotation.y = i * 1.3; m.castShadow = m.receiveShadow = true; m.userData = { p: m.position.clone(), o: i * .17 }; t.add(m); this.crown.push(m); });
+  }
+  // Kleine Holzhütte für das zweite Szenario, offen nach vorn
+  hut() {
+    const h = this.hutG = new T.Group(), X = HUTP.x, Z = HUTP.z; h.position.set(X, ground(X, Z) - .04, Z); h.visible = false; this.pivot.add(h);
+    const wood = canvasTex(128, 128, (q, w, hh) => { const r = rng(9); q.fillStyle = '#a0683a'; q.fillRect(0, 0, w, hh); for (let i = 0; i < 8; i++) { q.fillStyle = i % 2 ? '#8e5a30' : '#a9733f'; q.fillRect(0, i * 16, w, 15); q.fillStyle = '#5e3a1c'; q.fillRect(0, i * 16 + 15, w, 1.5); } for (let i = 0; i < 140; i++) { q.globalAlpha = .25; q.fillStyle = r() < .5 ? '#5e3a1c' : '#c08a52'; q.fillRect(r() * w, r() * hh, 6 + r() * 22, 1); } }, [1, 1]);
+    const wm = this.mat({ map: wood }, 1.05), roof = this.mat({ color: 0xc0392b }, .5), straw = this.mat({ color: 0xe2c26a }, 1.1), wd = HUTP.w, dp = HUTP.d, ht = HUTP.h;
+    const box = (m, w, hh, d, x, y, z, rz = 0) => { const b = new T.Mesh(new T.BoxGeometry(w, hh, d), m); b.position.set(x, y, z); b.rotation.z = rz; b.castShadow = b.receiveShadow = true; h.add(b); return b; };
+    box(wm, wd, ht, .12, 0, ht / 2, -dp / 2); box(wm, .12, ht, dp, -wd / 2, ht / 2, 0); box(wm, .12, ht, dp, wd / 2, ht / 2, 0); box(straw, wd - .1, .06, dp - .1, 0, .03, 0);
+    const gable = new T.Shape([[-wd / 2, 0], [wd / 2, 0], [0, .62]].map(a => new T.Vector2(...a))), gg = new T.ExtrudeGeometry(gable, { depth: .1, bevelEnabled: false });
+    const g1 = new T.Mesh(gg, wm); g1.position.set(0, ht, -dp / 2 - .05); h.add(g1); const g2 = new T.Mesh(gg, wm); g2.position.set(0, ht, dp / 2 - .05); h.add(g2);
+    const sl = Math.hypot(wd / 2 + .18, .7); for (const k of [-1, 1]) box(roof, sl, .1, dp + .36, k * (wd / 4 + .05), ht + .36, 0, -k * Math.atan2(.7, wd / 2 + .18));
+    const sign = box(this.mat({ color: 0xf3e3c0 }), .5, .2, .04, 0, ht + .3, dp / 2 + .02); sign.castShadow = false;
+    this.icicles = new T.Group(); this.pivot.add(this.icicles); const ic = new T.ConeGeometry(.035, .32, 5); ic.rotateX(Math.PI); const im = new T.MeshPhongMaterial({ color: 0xdff3ff, shininess: 120, specular: 0xffffff, transparent: true, opacity: .85 });
+    for (let i = 0; i < 9; i++) { const m = new T.Mesh(ic, im); m.position.set(X - wd / 2 - .1 + i * (wd + .2) / 8, ground(X, Z) + ht + .08, Z + dp / 2 + .18); m.scale.y = .6 + (i * 37 % 10) / 14; m.userData.hut = true; this.icicles.add(m); }
+    [[-.75, 2.55, .5], [.65, 2.62, .55], [.1, 2.35, .85], [-1.15, 1.75, .45], [1.0, 1.98, .4], [-.4, 2.9, .9], [.4, 2.45, -.45]].forEach(([x, y, z]) => { const m = new T.Mesh(ic, im); m.position.set(2.75 + x, ground(2.75, -1.1) + y, -1.1 + z); this.icicles.add(m); });
   }
   sheep() {
     const s = this.sh = new T.Group(); this.pivot.add(s); this.body = new T.Group(); s.add(this.body);
@@ -195,26 +229,30 @@ export class SheepScene {
     this.snowI = mk(new T.IcosahedronGeometry(.055, 1), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8fa6c0, emissiveIntensity: .35 }), 260); this.snowS = seeds(260);
     const lf = new T.CircleGeometry(.1, 6); lf.scale(1, .55, 1); this.leafI = mk(lf, new T.MeshLambertMaterial({ color: 0x6fb532, side: T.DoubleSide }), 26); this.leafS = seeds(26);
     this.sandI = mk(new T.IcosahedronGeometry(.03, 0), new T.MeshBasicMaterial({ color: 0xb98a45 }), 300); this.sandS = seeds(300);
+    const star = canvasTex(64, 64, g => { const a = g.createRadialGradient(32, 32, 0, 32, 32, 30); a.addColorStop(0, '#fff'); a.addColorStop(.18, 'rgba(255,255,255,.9)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.beginPath(); g.ellipse(32, 32, 30, 3.5, 0, 0, 7); g.ellipse(32, 32, 3.5, 30, 0, 0, 7); g.fill(); g.beginPath(); g.arc(32, 32, 7, 0, 7); g.fill(); });
+    this.dewS = Array.from({ length: 70 }, () => { let x, z; do { x = (r() * 2 - 1) * (W - .3); z = (r() * 2 - 1) * (D - .3); } while (pondD(x, z) < 1.15); const q = new T.Sprite(new T.SpriteMaterial({ map: star, transparent: true, depthWrite: false, color: 0xeaf6ff })); q.position.set(x, ground(x, z) + .07, z); q.userData = { o: r(), k: 1 + (r() * 3 | 0), s: .14 + r() * .14 }; this.pivot.add(q); return q; });
+    this.breath = [0, 1].map(() => { const q = new T.Sprite(new T.SpriteMaterial({ map: this.dot, transparent: true, depthWrite: false })); this.pivot.add(q); return q; });
     this.fogS = Array.from({ length: 22 }, (_, i) => { const q = new T.Sprite(new T.SpriteMaterial({ map: this.dot, transparent: true, depthWrite: false })); q.userData = { x: (r() * 2 - 1) * 3.1, y: .3 + r() * 1.9, z: (r() * 2 - 1) * 3, s: 2.4 + r() * 2, o: r() }; this.pivot.add(q); return q; });
   }
 
-  set(name, night) {
+  set(name, night, hut = false) {
     const w = this.w = WEATHER[name] || WEATHER.sunny; this.name = name; this.night = !!night; const wet = w.sky === 'none';
-    this.snowU.value = w.cover || 0; this.sandU.value = w.sand ? 1 : 0;
+    this.inHut = !!hut && HUT.includes(name); this.hutG.visible = this.inHut; this.icicles.visible = !!w.ice; this.icicles.children.forEach(m => { if (m.userData.hut) m.visible = this.inHut; });
+    this.snowU.value = w.cover || 0; this.sandU.value = w.sand ? 1 : 0; this.frostU.value = w.frost || 0;
     this.hemi.color.set(night ? 0x8fa8e6 : wet ? 0xdfe6ee : 0xffffff); this.hemi.groundColor.set(night ? 0x2c3350 : 0x8a8068); this.hemi.intensity = night ? 1.35 : wet ? 1.45 : 1.6;
     this.sun.color.set(night ? 0xa9c0ff : w.sand ? 0xffd79a : 0xfff4dc); this.sun.intensity = night ? 1.25 : wet ? 1.2 : w.sky === 'part' ? 1.9 : 2.3;
     this.sunG.visible = !wet && !night; this.moonG.visible = !wet && night; this.stars.visible = !wet && night && !w.fog && !w.sand; this.flowers.visible = !w.cover;
     const vis = { none: [], few: [0, 1], many: [0, 1, 3], rain: [2, 3, 4, 5, 0], dark: [2, 3, 4, 5, 0], sand: [0, 1, 3] }[w.clouds]; this.clouds.forEach((c, i) => c.visible = vis.includes(i));
     this.cloudM.color.set({ rain: 0xc3ccd8, dark: 0x6d7686, sand: 0xd9b479 }[w.clouds] || 0xffffff); this.cloudM.emissiveIntensity = night ? .55 : w.clouds === 'dark' ? .1 : .3;
-    this.water.material.color.set(w.cover ? 0xd8ecfa : w.sand ? 0xc9b389 : 0xffffff); this.under.material.opacity = night ? .8 : 1;
+    this.water.material.color.set(w.cover || w.frost ? 0xd8ecfa : w.sand ? 0xc9b389 : 0xffffff); this.dewS.forEach(q => q.visible = !!w.dew); this.ice.visible = !!(w.frost || w.cover >= .7); this.flowers.visible = !w.cover && !w.frost; this.cold = !!(w.frost || w.cover); this.under.material.opacity = night ? .8 : 1;
     this.rainN = w.rain || 0; this.snowN = w.snow || 0; this.leafN = w.leaves || 0;
     this.rainI.count = this.rainN; this.splI.count = this.rainN; this.snowI.count = this.snowN; this.leafI.count = this.leafN; this.sandI.count = w.sand ? 300 : 0;
     for (const m of [this.rainI, this.splI, this.snowI, this.leafI, this.sandI]) m.visible = m.count > 0;
-    this.fogS.forEach((q, i) => { q.visible = !!w.fog || (!!w.sand && i < 14); q.material.color.set(w.sand ? 0xd2a55e : night ? 0x9fb0d0 : 0xf4f7fa); });
+    this.fogS.forEach((q, i) => { q.visible = !!w.fog || (!!w.sand && i < 14) || (!!w.dew && i < 6); q.material.color.set(w.sand ? 0xd2a55e : night ? 0x9fb0d0 : 0xf4f7fa); });
     this.bolts.forEach(b => b.visible = false);
   }
   update(sec) {
-    const w = this.w, L = LOOPS[w.sheep], T0 = fract(sec / L) * L, t = fract(sec / (L / 2)), S = (k, o = 0) => Math.sin(TAU * (k * t + o)), put = (I, i, x, y, z, rx, ry, rz, sx, sy = sx, sz = sx) => { const O = this.O; O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.set(sx, sy, sz); O.updateMatrix(); I.setMatrixAt(i, O.matrix); };
+    const w = this.w, L = LOOPS[this.inHut ? 'hut' : w.sheep], T0 = fract(sec / L) * L, t = fract(sec / (L / 2)), S = (k, o = 0) => Math.sin(TAU * (k * t + o)), put = (I, i, x, y, z, rx, ry, rz, sx, sy = sx, sz = sx) => { const O = this.O; O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.set(sx, sy, sz); O.updateMatrix(); I.setMatrixAt(i, O.matrix); };
     // Himmel
     this.rays.rotation.z = t * TAU / 6; this.sunG.position.y = 5 + .06 * S(1); this.moon.rotation.y = .28 * S(1); this.moonG.position.y = 5 + .06 * S(1);
     this.stars.children.forEach(m => { const q = m.userData; m.scale.setScalar(q.s * (.8 + .35 * S(3, q.o))); m.rotation.z = .25 * S(1, q.o); });
@@ -225,36 +263,40 @@ export class SheepScene {
     this.animSheep(T0);
     // Niederschlag
     const slant = w.wind * .28;
-    for (let i = 0; i < this.rainN; i++) { const q = this.rainS[i], f = fract(q.o + t * (9 + (q.k * 3 | 0))), g0 = Math.max(ground(q.x, q.z), pondD(q.x, q.z) < 1 ? POND.y : -9), y = 4.7 + (g0 - 4.7) * f; put(this.rainI, i, q.x - (y - g0) * slant * .5, y + .2, q.z, 0, 0, slant * .5, 1, .8 + q.s * .3, 1); const a = f < .18 ? f / .18 : 1; put(this.splI, i, q.x, g0 + .025, q.z, 0, 0, 0, a < 1 ? .03 + .09 * a : .0001); }
+    for (let i = 0; i < this.rainN; i++) { const q = this.rainS[i], f = fract(q.o + t * (9 + (q.k * 3 | 0))), g0 = this.inHut && inHut(q.x, q.z) ? ground(HUTP.x, HUTP.z) + HUTP.h + .75 - .8 * Math.abs(q.x - HUTP.x) : Math.max(ground(q.x, q.z), pondD(q.x, q.z) < 1 ? POND.y : -9), y = 4.7 + (g0 - 4.7) * f; put(this.rainI, i, q.x - (y - g0) * slant * .5, y + .2, q.z, 0, 0, slant * .5, 1, .8 + q.s * .3, 1); const a = f < .18 ? f / .18 : 1; put(this.splI, i, q.x, g0 + .025, q.z, 0, 0, 0, a < 1 ? .03 + .09 * a : .0001); }
     for (let i = 0; i < this.snowN; i++) { const q = this.snowS[i], f = fract(q.o + t * (this.snowN > 150 ? 3 : 2)), g0 = ground(q.x, q.z), y = 5 + (g0 - 5) * f; put(this.snowI, i, clamp(q.x + .25 * S(3, q.k) - (y - g0) * w.wind * .15, -W - .6, W), y, q.z + .2 * S(2, q.a), 0, 0, 0, q.s * (f > .96 ? (1 - f) / .04 : 1)); }
     for (let i = 0; i < this.leafN; i++) { const q = this.leafS[i], f = fract(q.o + t * (1 + (i % 2))), y0 = 2.2 + q.k * 2.2, x = 2.7 + q.x * .2 + f * 2.7 * w.wind * .8 + .2 * S(4, q.o); put(this.leafI, i, x, y0 - f * f * 3.2 + .25 * Math.sin(f * 14 + q.a), -1 + q.z * .5 + f * 1.4, f * 13 + q.a, f * 9, f * 7, q.s * smooth(0, .08, f) * (1 - smooth(.85, 1, f))); }
     if (w.sand) for (let i = 0; i < 300; i++) { const q = this.sandS[i], f = fract(q.o + t * (3 + (i % 3))); put(this.sandI, i, -W + f * 2 * W, .1 + q.k * 2.6 + .25 * S(2 + i % 3, q.o), q.z, 0, 0, 0, q.s * 2.2 * Math.sin(f * Math.PI), q.s * .8 * Math.sin(f * Math.PI), q.s); }
     for (const m of [this.rainI, this.splI, this.snowI, this.leafI, this.sandI]) m.instanceMatrix.needsUpdate = true;
     this.fogS.forEach(q => { if (!q.visible) return; const u = q.userData; q.position.set(u.x + (w.sand ? 1.2 : .7) * S(1, u.o), u.y + .12 * S(1, u.o + .3), u.z); q.scale.set(u.s * 1.35, u.s * .72, 1); q.material.opacity = (w.sand ? .3 : .42) * (.75 + .25 * S(1, u.o * 2)); });
-    this.rings.forEach(q => { q.visible = this.rainN > 0 && !w.cover; const f = fract(q.userData.o + t * 6); q.scale.setScalar(.04 + f * .3); q.material.opacity = (1 - f) * .8; });
+    this.rings.forEach(q => { q.visible = this.rainN > 0 && !w.cover && !w.frost; const f = fract(q.userData.o + t * 6); q.scale.setScalar(.04 + f * .3); q.material.opacity = (1 - f) * .8; });
+    if (w.dew) this.dewS.forEach(q => { const u = q.userData, k = Math.max(0, S(u.k, u.o)); q.scale.setScalar(u.s * (.25 + 1.1 * k * k)); q.material.opacity = .25 + .75 * k; });
+    // Atemwölkchen bei Kälte
+    this.breath.forEach((q, i) => { const f = fract(t * 2 + i * .5); q.visible = this.cold && f < .7; if (!q.visible) return; this.head.updateWorldMatrix(true, false); const p = new T.Vector3(.62, -.06, 0).applyMatrix4(this.head.matrixWorld); this.pivot.worldToLocal(p); const dir = new T.Vector3(Math.cos(this.sh.rotation.y), 0, -Math.sin(this.sh.rotation.y)); q.position.copy(p).addScaledVector(dir, f * .45).add(new T.Vector3(0, f * .3, 0)); q.scale.setScalar(.12 + f * .4); q.material.opacity = .55 * (1 - f / .7); });
     let fl = 0; if (w.bolt) this.bolts.forEach(b => { const d = t - b.userData.o, on = d >= 0 && d < .045 || d > .065 && d < .1; b.visible = on; if (on) fl = 1; }); this.flash.intensity = fl * 2.6;
   }
   // Ablauf und Zeiten nach dem Original: gehüpft wird immer, die Beine bleiben dabei steif
   animSheep(T) {
-    const C = CHOREO[this.w.sheep], s = this.sh, b = this.body; let x = C.at[0], z = C.at[1], ry = C.face, hop = 0, neck = 0, yaw = 0, h = C.face;
+    const C = CHOREO[this.inHut ? 'hut' : this.w.sheep], s = this.sh, b = this.body; let x = C.at[0], z = C.at[1], ry = C.face, hop = 0, neck = 0, yaw = 0, h = C.face, splay = 0;
     for (const g of C.go) {
       const u = clamp((T - g.a) / (g.b - g.a)); if (T < g.a) break;
       const e = u * u * (3 - 2 * u), p = g.curve.getPoint(e), q = g.curve.getTangent(clamp(e, .001, .999)), dir = Math.atan2(-q.y, q.x), end = g.face ?? dir;
-      x = p.x; z = p.y; ry = turn(h, dir, smooth(0, .35, T - g.a)); if (g.face !== undefined) ry = turn(ry, g.face, smooth(g.b - .35, g.b + .1, T)); if (u < 1) hop = Math.abs(Math.sin(Math.PI * u * g.hops)) * .15; h = u >= 1 ? end : h;
+      x = p.x; z = p.y; ry = turn(h, dir, smooth(0, .35, T - g.a)); if (g.face !== undefined) ry = turn(ry, g.face, smooth(g.b - .35, g.b + .1, T)); if (u < 1) hop = Math.abs(Math.sin(Math.PI * u * g.hops)) * (g.small ? .06 : .15);
+      if (g.slide) { ry = h + g.slide * e; if (u < 1) splay = Math.sin(Math.PI * Math.min(1, u * 1.6)); } h = u >= 1 ? (g.slide ? h + g.slide : end) : h;
     }
     for (const [a, c, kind] of C.head) { const m = smooth(a, a + .22, T) * (1 - smooth(c - .22, c, T)); if (m <= 0) continue;
       if (kind === 'graze') neck -= m * (1.0 + .06 * Math.sin((T - a) * 19)); if (kind === 'drink') neck -= m * (1.08 + .025 * Math.sin((T - a) * 9));
       if (kind === 'look') yaw -= m * 1.0; if (kind === 'back') yaw += m * .7; if (kind === 'shake') yaw += m * .75 * Math.sin((T - a) * 17); }
-    let back = 0, front = 0, jump = 0, lid = 0;
+    let back = 0, front = 0, jump = 0, lid = 0; if (C.rest) { back = front = 1; neck += .12; }
     if (C.lie) { const [l0, l1] = C.lie; back = smooth(l0, l0 + .35, T) * (1 - smooth(l1, l1 + .1, T)); front = smooth(l0 + .5, l0 + .8, T) * (1 - smooth(l1, l1 + .1, T)); const j = (T - l1) / .62; if (j > 0 && j < 1) jump = 4 * j * (1 - j);
       const doze = smooth(l0 + 1, l0 + 2.6, T) * (1 - smooth(l1 - .05, l1 + .05, T)); neck -= .5 * doze + .03 * doze * Math.sin(T * 2.2); lid = doze; }
     const bl = (c, w) => Math.abs(T - c) < w ? 1 : 0; if (lid < .5) lid = bl(1.1, .07) || bl(5.2, .07) || bl(9.4, .07) || bl(13.2, .07);
     s.scale.setScalar(1.14); s.position.set(x, ground(x, z), z); s.rotation.y = ry;
-    b.position.y = .9 - .2 * back - .2 * front + hop + jump * .55; b.rotation.z = .3 * (back - front) + (hop ? .05 : 0) + jump * .12;
+    b.position.y = .9 - .2 * back - .2 * front + hop + jump * .55 - .16 * splay; b.rotation.x = splay * .28 * Math.sin(T * 9); b.rotation.z = .3 * (back - front) + (hop ? .05 : 0) + jump * .12;
     const br = 1 + .018 * Math.sin(T * TAU * .3 * (lid && back ? 1 : 0)); this.B.scale.set(.96, .6 * br, .6 * br);
     this.neck.rotation.z = neck; this.neck.rotation.y = yaw * .45; this.head.rotation.y = yaw * .55; this.head.rotation.z = .1 * Math.max(0, -neck);
     this.tail.rotation.y = .5 * Math.sin(T * 9) * (hop ? 1 : .35);
-    this.legs.forEach((g, i) => { const f = i < 2, k = f ? front : back; g.rotation.z = (f ? 1.4 : 1.45) * k + jump * (f ? .75 : -.75) + hop * (f ? .9 : -.9); g.position.y = -.34 - .06 * k; });
+    this.legs.forEach((g, i) => { const f = i < 2, k = f ? front : back; g.rotation.z = (f ? 1.4 : 1.45) * k + jump * (f ? .75 : -.75) + hop * (f ? .9 : -.9); g.position.y = -.34 - .06 * k; g.rotation.x = splay * (i % 2 ? -1 : 1); });
     this.lids.forEach(l => { l.visible = lid > .5; });
     this.zs.forEach((q, i) => { const f = C.lie ? (T - C.lie[0] - 2.4 - i * .93) / 2.1 : -1; q.visible = f > 0 && f < 1; if (!q.visible) return; q.position.set(x + 1.15 + f * .55 + .1 * Math.sin(f * 7 + i), .95 + f * 1.75, z + .2); q.scale.setScalar(.12 + .46 * Math.min(1, f * 1.5)); q.material.opacity = smooth(0, .12, f) * (1 - smooth(.78, 1, f)); });
   }
@@ -269,9 +311,9 @@ export function icon(s, name) {
   const w = WEATHER[name]; s.set(name, false); s.update(1.2);
   const show = new Set([s.sunG, ...s.clouds]); s.pivot.children.forEach(o => { if (!show.has(o)) o.visible = false; }); s.under.visible = false;
   s.world.rotation.set(0, 0, 0); s.cam.fov = 24; s.cam.position.set(0, 0, 9); s.cam.lookAt(0, 0, 0); s.cam.updateProjectionMatrix();
-  const wet = w.sky === 'none' || w.snow; const sunOnly = name === 'sunny';
-  s.sunG.visible = !wet && name !== 'cloudy' && name !== 'fog' || name === 'snow'; s.sunG.position.set(sunOnly ? 0 : -.45, sunOnly ? 0 : .5, -.6); s.sunG.scale.setScalar(sunOnly ? 1.05 : .85);
-  s.clouds.forEach((c, i) => { c.visible = i === 0 && !sunOnly || i === 1 && name === 'cloudy'; if (i === 0) { c.position.set(.15, wet ? .45 : -.25, .3); c.scale.setScalar(1.15); } if (i === 1) { c.position.set(-.5, .55, -.8); c.scale.setScalar(.85); } });
+  const wet = w.sky === 'none' || w.snow; const sunOnly = name === 'sunny' || name === 'frost' || name === 'dew';
+  s.sunG.visible = !wet && name !== 'cloudy' && name !== 'fog' || name === 'snow' || name === 'cloudy'; const lowSun = name === 'frost' || name === 'dew'; s.sunG.position.set(sunOnly ? (lowSun ? -.3 : 0) : -.45, sunOnly ? (lowSun ? .35 : 0) : .5, -.6); s.sunG.scale.setScalar(sunOnly ? (lowSun ? .9 : 1.05) : .85);
+  s.clouds.forEach((c, i) => { c.visible = i === 0 && !sunOnly || i === 1 && (name === 'cloudy' || name === 'overcast'); if (i === 0) { const sm = name === 'partly'; c.position.set(sm ? .45 : .15, wet ? .45 : sm ? -.45 : -.25, .3); c.scale.setScalar(sm ? .8 : 1.15); } if (i === 1) { c.position.set(-.5, .55, -.8); c.scale.setScalar(.85); } });
   s.cloudM.color.set(w.clouds === 'dark' ? 0x7f8898 : w.sand ? 0xd9b479 : wet ? 0xcfd9e6 : 0xf4f8fc);
   const g = new T.Group(); s.scene.add(g); const add = (geo, col, x, y, k = 1, rz = 0) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: .35 })); m.position.set(x, y, .5); m.scale.setScalar(k); m.rotation.z = rz; g.add(m); };
   const drop = new T.CapsuleGeometry(.055, .3, 4, 8), flake = new T.IcosahedronGeometry(.12, 1), bar = new T.CapsuleGeometry(.06, 1.5, 4, 8), R = 0x2f8fe0, S = 0x9fc6ea;
@@ -280,6 +322,9 @@ export function icon(s, name) {
   if (name === 'thunder') { const b = s.bolts[0].clone(); b.visible = true; b.material = new T.MeshBasicMaterial({ color: 0xffb800 }); b.position.set(0, -1.45, .6); b.scale.set(.75, .6, .5); g.add(b); add(drop, R, -.65, -.7, 1, -.25); add(drop, R, .75, -.7, 1, -.25); }
   if (name === 'snow') xs.slice(0, 3).forEach((x, i) => add(flake, S, x + .15, -.65 - (i % 2) * .32)); if (name === 'heavysnow') xs.forEach((x, i) => { add(flake, S, x, -.55 - (i % 2) * .15); add(flake, S, x + .18, -1.1 - (i % 2) * .15); });
   if (name === 'sleet') xs.forEach((x, i) => i % 2 ? add(flake, S, x, -.8) : add(drop, R, x, -.7, 1, -.25));
+  if (name === 'glaze') { xs.slice(0, 3).forEach((x, i) => add(drop, R, x + .1, -.6 - (i % 2) * .2, 1, -.25)); add(bar, 0xbfe6ff, .05, -1.28, .9, Math.PI / 2); }
+  if (name === 'frost') { const f = new T.Group(); for (let i = 0; i < 3; i++) { const m = new T.Mesh(new T.CapsuleGeometry(.05, .62, 4, 8), new T.MeshLambertMaterial({ color: 0x7fc4f0, emissive: 0x7fc4f0, emissiveIntensity: .4 })); m.rotation.z = i * Math.PI / 3; f.add(m); } f.position.set(.55, -.55, .6); g.add(f); }
+  if (name === 'dew') { const d = new T.Mesh(new T.SphereGeometry(.26, 24, 16), new T.MeshPhongMaterial({ color: 0x4fb0f0, emissive: 0x2a7fd0, emissiveIntensity: .35, shininess: 120, specular: 0xffffff })); d.scale.set(1, 1.15, 1); d.position.set(.5, -.6, .6); g.add(d); const tip = new T.Mesh(new T.ConeGeometry(.2, .3, 24), d.material); tip.position.set(.5, -.28, .6); g.add(tip); }
   if (name === 'fog') { [[0, -.85], [.2, -1.12]].forEach(([x, y]) => add(bar, 0x9fb0bf, x, y, 1, Math.PI / 2)); } if (name === 'sand') [[0, -.85], [.2, -1.12]].forEach(([x, y]) => add(bar, 0xc08f45, x, y, 1, Math.PI / 2));
   if (name === 'windy' || name === 'storm') (name === 'storm' ? [[-.1, -.78], [.25, -1.05], [-.05, -1.32]] : [[0, -.85], [.25, -1.12]]).forEach(([x, y]) => add(bar, 0x7f9db8, x, y, .8, Math.PI / 2));
   s.r.render(s.scene, s.cam); const url = s.r.domElement.toDataURL('image/png'); s.scene.remove(g); return url;
