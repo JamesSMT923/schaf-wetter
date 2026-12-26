@@ -11,7 +11,9 @@ final class Weather {
 
     static String get(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(12000); c.setReadTimeout(12000);
+        c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setUseCaches(false);
+        // Ohne das schickt Android "Dalvik/… (Linux; Android 14; <Handymodell> Build/…)" mit, also Gerät und Systemstand
+        c.setRequestProperty("User-Agent", "Schaf-Wetter"); c.setRequestProperty("Accept-Language", "de");
         try {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             try (InputStream in = c.getInputStream()) {
@@ -23,7 +25,8 @@ final class Weather {
     }
 
     static JSONObject fetch(double lat, double lon) throws IOException, JSONException {
-        String at = "latitude=" + lat + "&longitude=" + lon;
+        // Auf zwei Stellen gerundet (etwa 1 km), genauer braucht es fürs Wetter nicht
+        String at = String.format(java.util.Locale.ROOT, "latitude=%.2f&longitude=%.2f", lat, lon);
         String w = get("https://api.open-meteo.com/v1/forecast?" + at
                 + "&current=temperature_2m,weather_code,wind_gusts_10m"
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,wind_gusts_10m_max"
