@@ -14,16 +14,22 @@ header{display:flex;gap:8px;align-items:center;z-index:2}button{font:inherit;col
 #sheet{position:absolute;inset:0;background:#f3f7f5;color:#1c2b25;z-index:5;padding:calc(var(--t) + 14px) 16px calc(var(--b) + 16px);overflow:auto;user-select:text}#sheet[hidden]{display:none}#sheet>div{max-width:620px;margin:auto}
 h1{font-size:26px;margin:0}h2{font-size:18px;margin:26px 0 8px}.top{display:flex;justify-content:space-between;align-items:center}form{display:flex;gap:8px}input[type=search]{flex:1;height:48px;border:2px solid #b9cbc2;border-radius:10px;padding:0 12px;font:16px Roboto,sans-serif;background:#fff;color:#1c2b25}.go{height:48px;padding:0 18px;border-radius:10px;background:#1d6b4f;color:#fff;font-weight:700}
 .row{display:flex;align-items:center;gap:6px;background:#fff;border-radius:10px;margin:6px 0;padding:4px 6px 4px 14px;min-height:52px}.row div{flex:1}.row small{display:block;color:#5a6b63}.row button{min-height:44px;padding:0 12px;color:#1d6b4f;font-weight:700;border-radius:8px}.row button.x{color:#b3203f}.hit{width:100%;text-align:left}label.row{cursor:pointer}label input{width:24px;height:24px;accent-color:#1d6b4f;margin-right:10px}p{color:#46584f;margin:6px 0}
+#det{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow:auto;z-index:4;background:#f3f7f5f7;color:#1c2b25;border-radius:18px 18px 0 0;box-shadow:0 -6px 20px #0005;padding:10px 14px calc(var(--b) + 14px);transform:translateY(105%);transition:transform .3s;user-select:text}#det.on{transform:none}
+#det .grip{width:44px;height:5px;border-radius:3px;background:#b9cbc2;margin:0 auto 8px}.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.tile{background:#fff;border-radius:12px;padding:9px 11px;min-height:78px}.tile small{display:block;color:#5a6b63;font-size:13px}.tile b{display:block;font-size:22px;line-height:1.2}.tile em{font-style:normal;font-size:13px;color:#46584f}.lvl{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+#det h2{margin:14px 0 6px}.wd{display:inline-block;transition:transform .3s}
 </style></head><body><main>
 <header><button class=r id=re aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button><button class=r id=ge aria-label="Orte und Einstellungen"><svg viewBox="0 0 24 24"><path d="M3 6h10v2H3zm14 0h4v2h-4zM3 11h4v2H3zm8 0h10v2H11zM3 16h8v2H3zm12 0h6v2h-6zM13.500 4.500h3v5h-3zM7.500 9.500h3v5h-3zM11.500 14.500h3v5h-3z"/></svg></button>
 <div class=bar><b id=city></b><span id=idx></span><button id=up aria-label="Vorheriger Ort"><svg viewBox="0 0 24 24"><path d="M12 7l7 8H5z"/></svg></button><button id=dn aria-label="Nächster Ort"><svg viewBox="0 0 24 24"><path d="M12 17l7-8H5z"/></svg></button></div></header>
 <div id=now><div id=temp></div><div id=hilo></div><div id=txt></div></div><div id=stage><canvas id=c></canvas></div><div id=days></div><div id=stand></div></main>
+<section id=det aria-label="Wetterdetails"><div class=grip></div><div class=top><h1 id=dt>Details</h1><button class=go id=dc>Schließen</button></div><div class=tiles id=tiles></div>
+<h2>Szenario</h2><label class=row><div>Hütte bei Regen<small>Das Schaf sitzt bei Regen, Gewitter, Schneeregen und Glatteis trocken in seiner Hütte. Im Widget wechselst du mit einem Tipp auf die Insel.</small></div><input type=checkbox id=hut></label></section>
 <section id=sheet hidden><div><div class=top><h1>Orte</h1><button class=go id=cl>Fertig</button></div>
 <h2>Ort suchen</h2><form id=fo><input type=search id=q placeholder="z. B. Brünn oder 38100" autocomplete=off enterkeyhint=search><button class=go>Suchen</button></form><div id=hits></div>
 <h2>Deine Orte (höchstens 7)</h2><div id=list></div>
 <h2>Widget</h2><button class=go id=pin>Auf den Startbildschirm legen</button><p id=pm></p>
 <label class=row><div>Standbild statt Animation<small>spart Akku, das Schaf bewegt sich dann nur in der App</small></div><input type=checkbox id=still></label><label class=row><div>Temperatur in Fahrenheit</div><input type=checkbox id=f></label>
-<p>Wetterdaten: Open-Meteo.com (CC BY 4.0). Übertragen werden nur Suchtext und Koordinaten deiner Orte, kein Gerätestandort.</p></div></section>
+<h2>App-Update</h2><div class=row><div>Installiert: Version <span id=ver></span><small id=um>Sucht nur, wenn du tippst. Dabei fragt die App bei GitHub nach (JamesSMT923/schaf-wetter).</small></div><button id=ub>Suchen</button></div>
+<p>Wetterdaten: Open-Meteo.com (CC BY 4.0). Übertragen werden nur Suchtext und die auf etwa 1 km gerundete Ortsmitte deiner Orte, kein Gerätestandort.</p></div></section>
 <script type="module">
 import {SheepScene,WEATHER} from './scene.js';
 const $=i=>document.getElementById(i),N=window.Native;let st={cities:[]},i=0,sc,shown='';
@@ -31,20 +37,39 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),deg=t
 try{sc=new SheepScene($('c'),{pixelRatio:Math.min(devicePixelRatio,2)})}catch(e){$('stage').textContent='3D wird von diesem Gerät nicht unterstützt.'}
 const fit=()=>{const r=$('stage').getBoundingClientRect();if(sc&&r.width&&r.height)sc.size(r.width,r.height)};new ResizeObserver(fit).observe($('stage'));
 function paint(dir){const n=st.cities.length;i=n?(i%n+n)%n:0;const c=st.cities[i],d=c&&c.data;$('city').textContent=c?c.name:'Ort hinzufügen';$('idx').textContent=n>1?i+1+'/'+n:'';$('up').hidden=$('dn').hidden=n<2;
- const k=d?d.scene:'sunny',nt=!!(d&&d.night),go=()=>{sc&&sc.set(k,nt);const w=WEATHER[k];document.body.className=(nt?'night ':'')+(w.sky==='none'?'wet':w.sand?'sand':'')};const key=k+nt;if(dir&&sc)sc.flip(dir,go);else if(key!==shown)go();shown=key;
+ const k=d?d.scene:'sunny',nt=!!(d&&d.night),go=()=>{sc&&sc.set(k,nt,!!st.hut);const w=WEATHER[k];document.body.className=(nt?'night ':'')+(w.sky==='none'?'wet':w.sand?'sand':'')};const key=k+nt+!!st.hut;if(dir&&sc)sc.flip(dir,go);else if(key!==shown)go();shown=key;
  $('temp').textContent=d?deg(d.temp)+(st.f?'F':'C'):'';$('txt').textContent=d?WEATHER[k].de:'';let h='',hl='';if(d){const day=s=>Math.floor((s+d.off)/86400),t=day(Date.now()/1000);const f=new Intl.DateTimeFormat('de',{weekday:'short',day:'numeric',month:'numeric',timeZone:'UTC'});
   for(const x of d.days){const a=deg(x.lo)+'/'+deg(x.hi);if(day(x.t)===t)hl=a;else if(day(x.t)>t)h+=`<div class=d><span>${f.format((x.t+d.off)*1000).replace(',','')}</span><img src="i_${esc(x.scene)}.webp" alt="${esc(WEATHER[x.scene]?.de)}"><i>${a}</i></div>`}
  }$('hilo').textContent=hl;$('days').innerHTML=h;$('stand').textContent=d?'Stand '+new Date(d.at).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'}):c?'Lade Wetter …':'';
- $('list').innerHTML=st.cities.map((c,j)=>`<div class=row><div>${esc(c.name)}<small>${esc(c.sub)}</small></div>${j?`<button data-first=${j}>Nach oben</button>`:''}<button class=x data-del=${j}>Löschen</button></div>`).join('')||'<p>Noch kein Ort gespeichert.</p>';$('still').checked=!!st.still;$('f').checked=!!st.f}
+ $('list').innerHTML=st.cities.map((c,j)=>`<div class=row><div>${esc(c.name)}<small>${esc(c.sub)}</small></div>${j?`<button data-first=${j}>Nach oben</button>`:''}<button class=x data-del=${j}>Löschen</button></div>`).join('')||'<p>Noch kein Ort gespeichert.</p>';$('still').checked=!!st.still;$('f').checked=!!st.f;$('hut').checked=!!st.hut;$('ver').textContent=st.ver||'';details()}
+const dirs=['N','NO','O','SO','S','SW','W','NW'],num=(v,k=0)=>v==null?'–':v.toLocaleString('de',{maximumFractionDigits:k}),
+ lvl=(v,steps,names,cols)=>{let i=0;while(i<steps.length&&v>=steps[i])i++;return`<span class=lvl style="background:${cols[i]}"></span>${names[i]}`};
+function details(){const c=st.cities[i],d=c&&c.data,x=d&&d.det;if(!x){$('tiles').innerHTML='<p>Noch keine Daten. Tipp oben links auf Aktualisieren.</p>';return}
+ $('dt').textContent=c.name;const day=d.days.find(q=>Math.floor((q.t+d.off)/86400)===Math.floor((Date.now()/1000+d.off)/86400))||d.days[0]||{};
+ const tm=s=>s?new Date((s+d.off)*1000).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'}):'–',tt=v=>v==null?'–':deg(v);
+ const uvC=['#3ea72d','#fff300','#f18b00','#e53210','#b567a4'],aqC=['#50f0e6','#50ccaa','#f0e641','#ff5050','#960032','#7d2181'];
+ const pol=[['Erle','p_erle'],['Birke','p_birke'],['Gräser','p_gras'],['Beifuß','p_beifuss'],['Ambrosia','p_ambrosia']].filter(([,k])=>x[k]>0).map(([n,k])=>n+' '+num(x[k]));
+ const T=[['Gefühlt',tt(x.feels),'Luft '+tt(d.temp)],['UV-Index',num(x.uv,1),x.uv!=null?lvl(x.uv,[3,6,8,11],['niedrig','mäßig','hoch','sehr hoch','extrem'],uvC)+(day.uv!=null?' · heute bis '+num(day.uv,1):''):''],
+  ['Luftqualität',x.aqi!=null?num(x.aqi):'–',x.aqi!=null?lvl(x.aqi,[20,40,60,80,100],['gut','recht gut','mäßig','schlecht','sehr schlecht','extrem schlecht'],aqC)+' (EAQI)':'für diesen Ort nicht verfügbar'],
+  ['Wind',num(x.wind)+' km/h',x.wdir!=null?`<span class=wd style="transform:rotate(${x.wdir+180}deg)">↑</span> aus ${dirs[Math.round(x.wdir/45)%8]} · Böen ${num(x.gust)} km/h`:''],
+  ['Luftfeuchte',num(x.hum)+' %','Taupunkt '+tt(x.dew)],['Niederschlag',num(x.rain,1)+' mm','heute '+num(day.rain,1)+' mm · Risiko '+num(day.pop)+' %'],
+  ['Feinstaub',x.pm25!=null?num(x.pm25)+' µg/m³':'–','PM2,5 · PM10 '+num(x.pm10)+' µg/m³'],['Ozon · NO₂',x.o3!=null?num(x.o3):'–','µg/m³ · NO₂ '+num(x.no2)],
+  ['Luftdruck',num(x.press)+' hPa',''],['Sicht',x.vis!=null?num(x.vis/1000,x.vis<10000?1:0)+' km':'–',''],['Wolken',num(x.cloud)+' %',''],
+  ['Boden',tt(x.soil),x.soil!=null&&x.soil<=0?'Bodenfrost möglich':'Oberfläche'],['Sonne','↑ '+tm(day.up),'↓ '+tm(day.down)],['Pollen',pol.length?pol.length+(pol.length>1?' Arten':' Art'):'keine',pol.join(', ')||'zurzeit kein Flug'],['Saharastaub',num(x.dust)+' µg/m³','']];
+ $('tiles').innerHTML=T.map(([a,b,c])=>`<div class=tile><small>${a}</small><b>${b}</b><em>${c}</em></div>`).join('')}
 const step=d=>{if(st.cities.length>1){i+=d;paint(d)}};
 Object.assign(window,{state:s=>{st=s;paint()},insets:(t,b)=>{document.body.style.setProperty('--t',t+'px');document.body.style.setProperty('--b',b+'px')},busy:(b,ok)=>{$('re').classList.toggle('spin',b);if(!b&&ok===false&&st.cities.length)$('stand').textContent='Abruf fehlgeschlagen. Internetverbindung prüfen, dann oben links neu laden.'},
- show:p=>{$('sheet').hidden=!(p==='orte'||!st.cities.length)},back:()=>{if($('sheet').hidden)return false;$('sheet').hidden=true;return true},
+ show:p=>{$('sheet').hidden=!(p==='orte'||!st.cities.length);$('det').classList.toggle('on',p==='details'&&!!st.cities.length)},back:()=>{if($('det').classList.contains('on')){$('det').classList.remove('on');return true}if($('sheet').hidden)return false;$('sheet').hidden=true;return true},
  found:(q,r)=>{if(q!==$('q').value.trim())return;$('hits').innerHTML=r===null?'<p>Suche fehlgeschlagen. Bist du online?</p>':r.length?r.map((x,j)=>`<button class="row hit" data-hit=${j}><div>${esc(x.name)}<small>${esc(x.sub)}</small></div></button>`).join(''):'<p>Nichts gefunden.</p>';hits=r||[]}});let hits=[];
-$('re').onclick=()=>N?.refresh();$('ge').onclick=()=>show('orte');$('city').onclick=()=>show('orte');$('cl').onclick=back;$('up').onclick=()=>step(-1);$('dn').onclick=()=>step(1);
+$('re').onclick=()=>{N?.refresh();sc&&sc.flip(1,()=>{})};$('ge').onclick=()=>show('orte');$('city').onclick=()=>show('orte');$('cl').onclick=back;$('up').onclick=()=>step(-1);$('dn').onclick=()=>step(1);
 $('fo').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q.length<2)return;$('q').blur();$('hits').innerHTML='<p>Suche …</p>';N?.search(q)};
 $('hits').onclick=e=>{const b=e.target.closest('[data-hit]');if(!b)return;if(st.cities.length>=7){$('hits').innerHTML='<p>Sieben Orte sind das Maximum. Lösch zuerst einen.</p>';return}N?.add(JSON.stringify(hits[b.dataset.hit]));$('hits').innerHTML='';$('q').value=''};
 $('list').onclick=e=>{const b=e.target;if(b.dataset.del)N?.remove(+b.dataset.del);if(b.dataset.first)N?.first(+b.dataset.first)};
 $('still').onchange=e=>N?.set('still',e.target.checked);$('f').onchange=e=>N?.set('f',e.target.checked);$('pin').onclick=()=>{$('pm').textContent=N?.pin()?'Bestätige die Abfrage von Android.':'Dein Launcher kann das nicht automatisch. Halte eine freie Stelle auf dem Startbildschirm gedrückt und wähle Widgets, Schaf-Wetter.'};
-let y0=null;$('stage').onpointerdown=e=>y0=e.clientY;$('stage').onpointerup=e=>{if(y0!==null&&Math.abs(e.clientY-y0)>45)step(e.clientY<y0?1:-1);y0=null};
+let y0=null;$('stage').onpointerdown=e=>y0=e.clientY;$('stage').onpointerup=e=>{if(y0!==null){if(Math.abs(e.clientY-y0)>45)step(e.clientY<y0?1:-1);else $('det').classList.toggle('on')}y0=null};
+$('dc').onclick=()=>$('det').classList.remove('on');$('now').style.pointerEvents='auto';$('now').onclick=()=>$('det').classList.add('on');
+$('hut').onchange=e=>{st.hut=e.target.checked;N?.set('hut',st.hut);if(sc){const d=st.cities[i]?.data;shown='';sc.flip(-1,()=>{sc.set(d?d.scene:'sunny',!!(d&&d.night),st.hut)});shown=(d?d.scene:'sunny')+!!(d&&d.night)+st.hut}};
+$('ub').onclick=()=>{N?.update($('ub').dataset.go==='1')};
+window.upd=(k,m,p)=>{$('um').textContent=m+(k==='load'&&p?' '+p+' %':'');$('ub').hidden=k==='load';$('ub').textContent=k==='new'||k==='perm'?'Installieren':'Suchen';$('ub').dataset.go=k==='new'||k==='perm'?'1':''};
 let last=0;const loop=t=>{requestAnimationFrame(loop);if(sc&&!document.hidden&&$('sheet').hidden&&t-last>15){last=t;sc.render(t/1000)}};requestAnimationFrame(loop);paint();N?.ready();
 </script></body></html>
