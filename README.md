@@ -23,7 +23,7 @@ Get **3D-Weather-Sheep.apk** from [Releases](https://github.com/JamesSMT923/weat
 - **Clothes for the sheep:** off, matching the weather (beanie and scarf when cold, rain hat, sunglasses, party hat on New Year's Eve) or your own choice
 - **Pollen nose:** the sheep gets a red nose and sneezes when a pollen type you chose reaches your level
 - **Automatic update check** daily or weekly (optional, notification only)
-- **Use my location** (optional, off by default): approximate or precise, adds "My location" as the first place, read only while the app is open
+- **Use my location** (optional, off by default): approximate or precise, adds "My location" as the first place, read while the app is open and optionally in the background every 1, 3, 6 or 12 hours so the widget follows you. Shows the detected place; "Not right?" lets you pick a nearby name or type your own
 - **Official warnings** (optional, off by default): MeteoAlarm for about 38 European countries, and NINA in Germany (civil protection, floods, police, DWD). Shown at the top of the details, as speech bubble and as notification from the level you choose (yellow, orange, red)
 - **English and German**, following the phone language
 - **Dark mode:** automatic or fixed light or dark
