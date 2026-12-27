@@ -42,8 +42,13 @@ public class MainActivity extends Activity {
     private int city = -1;
     private void page(Intent i) { String p = i.getStringExtra("page"); page = p == null ? "live" : p; city = i.getIntExtra("city", -1); }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (ready) push(); }
-    @Override public void onRequestPermissionsResult(int rq, String[] p, int[] g) { if (!Alerts.allowed(this)) Store.p(this).edit().putBoolean("alerts", false).apply(); else new Thread(() -> Alerts.check(this)).start(); push(); }
-    @Override protected void onResume() { super.onResume(); w.onResume(); if (ready) { push(); load(); } }
+    @Override public void onRequestPermissionsResult(int rq, String[] p, int[] g) {
+        if (rq == 8) { if (Loc.allowed(this)) locate(); else { setLoc(0); push(); } return; }
+        if (!Alerts.allowed(this)) Store.p(this).edit().putBoolean("alerts", false).apply(); else new Thread(() -> Alerts.check(this)).start(); push(); }
+    @Override protected void onResume() { super.onResume(); w.onResume(); if (ready) { push(); load(); locate(); } }
+    /** "Use my location": asks Android for the approximate location while the app is open, then reloads if the place changed */
+    private void locate() { if (Loc.on(this) && !Loc.allowed(this)) { setLoc(0); push(); return; } Loc.update(this, () -> { push(); load(); }); }
+    private void setLoc(int v) { try { JSONObject c = Cfg.get(this); c.put("loc", v); Cfg.put(this, c.toString()); } catch (JSONException e) { /* keep */ } if (v == 0) { Store.removeGps(this); SheepWidget.updateAll(this, false); } }
     @Override protected void onPause() { w.onPause(); super.onPause(); }
     @Override protected void onDestroy() { w.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { w.evaluateJavascript("back()", r -> { if (!"true".equals(r)) finish(); }); }
@@ -63,12 +68,12 @@ public class MainActivity extends Activity {
     }
 
     private final class Bridge {
-        @JavascriptInterface public void ready() { ready = true; runOnUiThread(MainActivity.this::insets); push(); js("show(" + JSONObject.quote(page) + ")"); load(); }
+        @JavascriptInterface public void ready() { ready = true; runOnUiThread(MainActivity.this::insets); push(); js("show(" + JSONObject.quote(page) + ")"); load(); runOnUiThread(MainActivity.this::locate); }
         @JavascriptInterface public void refresh() { load(); }
         @JavascriptInterface public void search(String q) { new Thread(() -> { try { js("found(" + JSONObject.quote(q) + "," + Weather.search(q) + ")"); } catch (Exception e) { js("found(" + JSONObject.quote(q) + ",null)"); } }).start(); }
         @JavascriptInterface public void add(String city) { try { if (Store.add(MainActivity.this, new JSONObject(city))) { push(); load(); } } catch (JSONException e) { /* ignore invalid input */ } }
-        @JavascriptInterface public void remove(int i) { Store.remove(MainActivity.this, i); push(); SheepWidget.updateAll(MainActivity.this, false); }
-        @JavascriptInterface public void first(int i) { try { Store.first(MainActivity.this, i); } catch (JSONException e) { return; } push(); SheepWidget.updateAll(MainActivity.this, false); }
+        @JavascriptInterface public void remove(int i) { JSONObject x = Store.cities(MainActivity.this).optJSONObject(i); if (x != null && x.optBoolean("gps")) { setLoc(0); push(); return; } Store.remove(MainActivity.this, i); push(); SheepWidget.updateAll(MainActivity.this, false); }
+        @JavascriptInterface public void first(int i) { if (Store.gps(MainActivity.this) != null && i <= 1) return; try { Store.first(MainActivity.this, i); } catch (JSONException e) { return; } push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void set(String k, boolean v) { if (!k.equals("f") && !k.equals("hut") && !k.equals("alerts")) return; Store.p(MainActivity.this).edit().putBoolean(k, v).commit();
             if (k.equals("alerts") && v) { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7)); return; } new Thread(() -> Alerts.check(MainActivity.this)).start(); }
             push(); SheepWidget.updateAll(MainActivity.this, false); }
@@ -80,9 +85,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cfg(String json) { JSONObject old = Cfg.get(MainActivity.this);
             try { Cfg.put(MainActivity.this, json); } catch (JSONException e) { return; }
             JSONObject now = Cfg.get(MainActivity.this); push(); SheepWidget.updateAll(MainActivity.this, false);
-            if (old.optInt("past") != now.optInt("past") || old.optInt("fc") != now.optInt("fc")) load(); }
+            if (old.optInt("past") != now.optInt("past") || old.optInt("fc") != now.optInt("fc")) load();
+            if (old.optInt("off") != now.optInt("off")) new Thread(() -> { try { Official.refresh(MainActivity.this, true); } catch (RuntimeException e) { /* shown as no warnings */ } push(); SheepWidget.updateAll(MainActivity.this, false); }).start();
+            if (old.optInt("loc") != now.optInt("loc")) runOnUiThread(() -> { if (now.optInt("loc") == 0) { setLoc(0); push(); load(); }
+                else { if (Store.gps(MainActivity.this) != null) Store.removeGps(MainActivity.this); // new accuracy: look up again
+                    boolean fine = now.optInt("loc") == 2; String[] need = fine ? new String[]{Loc.FINE, Loc.PERM} : new String[]{Loc.PERM};
+                    if (fine ? checkSelfPermission(Loc.FINE) == android.content.pm.PackageManager.PERMISSION_GRANTED : Loc.allowed(MainActivity.this)) locate(); else requestPermissions(need, 8); } }); }
         /** Closes the warning bubble of a place for today (also on the widget) */
-        @JavascriptInterface public void dismiss(String id, int i) { JSONObject c = Store.cities(MainActivity.this).optJSONObject(i); if (c == null || !id.matches("[a-z]+")) return;
+        @JavascriptInterface public void dismiss(String id, int i) { JSONObject c = Store.cities(MainActivity.this).optJSONObject(i); if (c == null || !id.matches("[a-z0-9]{1,20}")) return;
             Alerts.dismiss(MainActivity.this, id, c.optString("name")); push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void update(boolean go) { new Thread(() -> {
             Updater.Cb cb = (k, m, p) -> js("upd(" + JSONObject.quote(k) + "," + JSONObject.quote(m) + "," + p + ")");

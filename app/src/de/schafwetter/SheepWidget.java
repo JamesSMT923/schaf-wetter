@@ -92,7 +92,7 @@ public class SheepWidget extends AppWidgetProvider {
         if (!big) {
             // small variants: tap anywhere opens the app; the 1x1 only shows today's icon
             v.setOnClickPendingIntent(R.id.root, open(c, kind.equals("tiny") ? "details" : "live"));
-            if (kind.equals("tiny")) { v.setImageViewResource(R.id.icon, res(c, "drawable", "i_" + scene)); return v; }
+            if (kind.equals("tiny")) { int ni = night ? res(c, "drawable", "i_" + scene + "_n") : 0; v.setImageViewResource(R.id.icon, ni != 0 ? ni : res(c, "drawable", "i_" + scene)); return v; }
             scene(c, v, scene, night, "");
             return v;
         }

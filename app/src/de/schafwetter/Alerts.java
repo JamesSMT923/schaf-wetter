@@ -96,6 +96,12 @@ final class Alerts {
     /** {id, title, text} for every threshold (from the settings) crossed in the look-ahead window, most severe first */
     static List<String[]> find(Context c, JSONObject d, JSONObject cfg) {
         List<String[]> r = new ArrayList<>(); int h = cfg.optInt("look", 24);
+        // official warnings (MeteoAlarm, NINA) first: from the chosen level on, if they apply within the look-ahead window
+        JSONArray off = cfg.optInt("off", 0) == 1 ? d.optJSONArray("ow") : null; long nowMs = System.currentTimeMillis();
+        if (off != null) for (int i = 0; i < off.length(); i++) { JSONObject w = off.optJSONObject(i); if (w == null || w.optInt("lvl") < cfg.optInt("offl", 2)) continue;
+            long to = w.optLong("to"), from = w.optLong("from"); if (to > 0 && to < nowMs || from > nowMs + h * 3600_000L) continue;
+            String txt = w.optString("text"); if (txt.isEmpty()) txt = w.optString("area"); if (from > nowMs) txt = c.getString(R.string.o_from, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date(from))) + (txt.isEmpty() ? "" : " · " + txt);
+            r.add(new String[]{"o" + Long.toString(w.optString("id").hashCode() & 0xffffffffL, 36), Official.title(c, w), txt.length() > 300 ? txt.substring(0, 297) + "…" : txt}); }
         double aqi = max(d, "aqi", h), uv = max(d, "uv", h), gust = max(d, "gust", h), rain = max(d, "rain", h), hot = max(d, "temp", h), cold = min(d, "temp", h);
         if (on(cfg, "glaze") && ("glaze".equals(d.optString("scene")) || today(d, "glaze"))) r.add(new String[]{"glaze", c.getString(R.string.n_glaze), c.getString(R.string.n_glaze_t)});
         if (on(cfg, "storm") && gust >= lim(cfg, "storm")) r.add(new String[]{"storm", c.getString(R.string.n_storm), c.getString(R.string.n_storm_t, Math.round(gust))});

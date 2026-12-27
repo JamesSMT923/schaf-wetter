@@ -20,7 +20,7 @@ final class Cfg {
             JSONObject w = new JSONObject(); for (int i = 0; i < WARN.length; i++) w.put(WARN[i], new JSONArray().put((int) WDEF[i][0]).put(WDEF[i][1]));
             JSONObject p = new JSONObject(); for (int i = 0; i < POL.length; i++) p.put(POL[i], new JSONArray().put(i < 3 ? 1 : 0).put(2));
             return new JSONObject().put("past", 1).put("fc", 7).put("w", w).put("look", 24).put("freq", 24).put("quiet", 1).put("bubble", 1)
-                    .put("pol", p).put("nose", 1).put("remind", -1).put("upd", 0).put("outfit", "auto").put("own", new JSONArray());
+                    .put("pol", p).put("nose", 1).put("remind", -1).put("upd", 0).put("loc", 0).put("off", 0).put("offl", 2).put("outfit", "auto").put("own", new JSONArray());
         } catch (JSONException e) { throw new RuntimeException(e); }
     }
 
@@ -35,7 +35,8 @@ final class Cfg {
         JSONObject d = defaults(), o = new JSONObject();
         o.put("past", pick(in, "past", 1, 1, 3, 7)).put("fc", pick(in, "fc", 7, 3, 7, 14, 16)).put("look", pick(in, "look", 24, 6, 12, 24, 48)).put("freq", pick(in, "freq", 24, 3, 6, 12, 24))
          .put("quiet", pick(in, "quiet", 1, 0, 1)).put("bubble", pick(in, "bubble", 1, 0, 1)).put("nose", pick(in, "nose", 1, 0, 1))
-         .put("remind", pick(in, "remind", -1, -1, 5, 6, 7, 8, 9, 10, 12, 18, 20)).put("upd", pick(in, "upd", 0, 0, 1, 7));
+         .put("remind", pick(in, "remind", -1, -1, 5, 6, 7, 8, 9, 10, 12, 18, 20)).put("upd", pick(in, "upd", 0, 0, 1, 7)).put("loc", pick(in, "loc", 0, 0, 1, 2))
+         .put("off", pick(in, "off", 0, 0, 1)).put("offl", pick(in, "offl", 2, 1, 2, 3));
         String of = in.optString("outfit", "auto"); o.put("outfit", of.matches("auto|off|own") ? of : "auto");
         JSONArray own = new JSONArray(), oi = in.optJSONArray("own"); if (oi != null) for (String k : OUTFIT) for (int i = 0; i < oi.length(); i++) if (k.equals(oi.optString(i))) { own.put(k); break; }
         o.put("own", own);

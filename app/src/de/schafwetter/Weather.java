@@ -9,7 +9,9 @@ import java.nio.charset.StandardCharsets;
 final class Weather {
     private Weather() {}
 
-    static String get(String url) throws IOException {
+    static String get(String url) throws IOException { return get(url, 1 << 20); }
+    /** GET with a size limit in bytes (warning lists of whole countries can be a few MB) */
+    static String get(String url, int limit) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(12000); c.setReadTimeout(12000); c.setUseCaches(false);
         // Without this Android sends "Dalvik/… (Linux; Android 14; <phone model> Build/…)", i.e. device and OS version
@@ -18,7 +20,7 @@ final class Weather {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
-                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > 1 << 20) throw new IOException("response too large"); }
+                while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > limit) throw new IOException("response too large"); }
                 return new String(o.toByteArray(), StandardCharsets.UTF_8);
             }
         } finally { c.disconnect(); }
