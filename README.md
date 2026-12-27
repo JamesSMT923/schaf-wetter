@@ -23,6 +23,8 @@ Get **3D-Weather-Sheep.apk** from [Releases](https://github.com/JamesSMT923/weat
 - **Clothes for the sheep:** off, matching the weather (beanie and scarf when cold, rain hat, sunglasses, party hat on New Year's Eve) or your own choice
 - **Pollen nose:** the sheep gets a red nose and sneezes when a pollen type you chose reaches your level
 - **Automatic update check** daily or weekly (optional, notification only)
+- **Use my location** (optional, off by default): approximate or precise, adds "My location" as the first place, read only while the app is open
+- **Official warnings** (optional, off by default): MeteoAlarm for about 38 European countries, and NINA in Germany (civil protection, floods, police, DWD). Shown at the top of the details, as speech bubble and as notification from the level you choose (yellow, orange, red)
 - **English and German**, following the phone language
 - **Dark mode:** automatic or fixed light or dark
 - **Battery saver:** off, automatic with Android battery saver, or always. The widget then shows a still image
@@ -31,7 +33,8 @@ Get **3D-Weather-Sheep.apk** from [Releases](https://github.com/JamesSMT923/weat
 ## Privacy
 
 - Weather comes from [Open-Meteo](https://open-meteo.com) without an account or key, over HTTPS.
-- Only your search text and the centre of each saved place, rounded to about 1 km, are sent. The app has no location permission.
+- Only your search text and the centre of each saved place, rounded to about 1 km, are sent. The device location is never used unless you switch on "Use my location". Then you choose "Approximate" (coarse location, rounded to about 1 km) or "Precise" (GPS, stored to about 100 m). Android asks once for permission, there is no background location, and it is only read while the app is open. Weather requests are always rounded to about 1 km. The place name comes from the phone's built-in geocoder (on phones with Google services this asks Google); without one the place is just called "My location".
+- Official warnings (if switched on) come from [MeteoAlarm](https://meteoalarm.org) and [warnung.bund.de](https://warnung.bund.de) (BBK). The app always downloads the complete list of current warnings for a whole country, the same file for everybody, and checks on the phone which warning covers which saved place. No coordinates, place names or region codes are sent. The country and MeteoAlarm region of a place are looked up offline in `web/emma.txt` (built by `tools/emma.py`). Lists are loaded about once an hour; texts and outlines of German warnings are cached.
 - The app introduces itself as "WeatherSheep", not with your phone model and Android version.
 - GitHub is contacted only when you tap "Check" for updates, or daily or weekly if you turn on the automatic check (off by default). The APK is checked against the SHA-256 that GitHub reports before Android installs it.
 - No ads, no tracking, no Google services, no cloud backup.
@@ -69,4 +72,4 @@ UI test without a phone: `node tools/apptest.js en` or `node tools/apptest.js de
 
 ## Licences
 
-Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). three.js: MIT licence.
+Weather data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Warnings: MeteoAlarm (EUMETNET) and NINA (Bundesamt für Bevölkerungsschutz und Katastrophenhilfe); region outlines from the MeteoAlarm geocodes. three.js: MIT licence.
