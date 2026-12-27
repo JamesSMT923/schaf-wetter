@@ -342,12 +342,14 @@ export class SheepScene {
 }
 
 // Single weather icons for the forecast tiles, built from the same 3D parts
-export function icon(s, name) {
+export function icon(s, name, night = false) {
   const w = WEATHER[name]; s.set(name, false); s.update(1.2);
   const show = new Set([s.sunG, ...s.clouds]); s.pivot.children.forEach(o => { if (!show.has(o)) o.visible = false; }); s.under.visible = false;
   s.world.rotation.set(0, 0, 0); s.cam.fov = 24; s.cam.position.set(0, 0, 9); s.cam.lookAt(0, 0, 0); s.cam.updateProjectionMatrix();
   const wet = w.sky === 'none' || w.snow; const sunOnly = name === 'sunny' || name === 'frost' || name === 'dew';
   s.sunG.visible = !wet && name !== 'cloudy' && name !== 'fog' || name === 'snow' || name === 'cloudy'; const lowSun = name === 'frost' || name === 'dew'; s.sunG.position.set(sunOnly ? (lowSun ? -.3 : 0) : -.45, sunOnly ? (lowSun ? .35 : 0) : .5, -.6); s.sunG.scale.setScalar(sunOnly ? (lowSun ? .9 : 1.05) : .85);
+  // night variant: the moon takes the place of the sun; scenes without a sun have none
+  if (night) { if (!s.sunG.visible) return null; s.moonG.visible = true; s.moonG.position.copy(s.sunG.position); s.moonG.scale.copy(s.sunG.scale).multiplyScalar(name === "cloudy" || name === "snow" ? 1.15 : 1); s.moon.rotation.set(0, 0, -.35); s.sunG.visible = false; }
   s.clouds.forEach((c, i) => { c.visible = i === 0 && !sunOnly || i === 1 && (name === 'cloudy' || name === 'overcast'); if (i === 0) { const sm = name === 'partly'; c.position.set(sm ? .45 : .15, wet ? .45 : sm ? -.45 : -.25, .3); c.scale.setScalar(sm ? .8 : 1.15); } if (i === 1) { c.position.set(-.5, .55, -.8); c.scale.setScalar(.85); } });
   s.cloudM.color.set(w.clouds === 'dark' ? 0x7f8898 : w.sand ? 0xd9b479 : wet ? 0xcfd9e6 : 0xf4f8fc);
   const g = new T.Group(); s.scene.add(g); const add = (geo, col, x, y, k = 1, rz = 0) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: .35 })); m.position.set(x, y, .5); m.scale.setScalar(k); m.rotation.z = rz; g.add(m); };
