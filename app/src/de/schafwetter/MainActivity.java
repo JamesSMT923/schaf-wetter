@@ -44,11 +44,13 @@ public class MainActivity extends Activity {
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); if (ready) push(); }
     @Override public void onRequestPermissionsResult(int rq, String[] p, int[] g) {
         if (rq == 8) { if (Loc.allowed(this)) locate(); else { setLoc(0); push(); } return; }
+        if (rq == 9) { if (!Loc.bgAllowed(this)) setBg(0); push(); return; }
         if (!Alerts.allowed(this)) Store.p(this).edit().putBoolean("alerts", false).apply(); else new Thread(() -> Alerts.check(this)).start(); push(); }
     @Override protected void onResume() { super.onResume(); w.onResume(); if (ready) { push(); load(); locate(); } }
     /** "Use my location": asks Android for the approximate location while the app is open, then reloads if the place changed */
     private void locate() { if (Loc.on(this) && !Loc.allowed(this)) { setLoc(0); push(); return; } Loc.update(this, () -> { push(); load(); }); }
     private void setLoc(int v) { try { JSONObject c = Cfg.get(this); c.put("loc", v); Cfg.put(this, c.toString()); } catch (JSONException e) { /* keep */ } if (v == 0) { Store.removeGps(this); SheepWidget.updateAll(this, false); } }
+    private void setBg(int h) { try { JSONObject c = Cfg.get(this); c.put("locbg", h); Cfg.put(this, c.toString()); } catch (JSONException e) { /* keep */ } }
     @Override protected void onPause() { w.onPause(); super.onPause(); }
     @Override protected void onDestroy() { w.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { w.evaluateJavascript("back()", r -> { if (!"true".equals(r)) finish(); }); }
@@ -63,7 +65,7 @@ public class MainActivity extends Activity {
                 String[] w = Alerts.bubble(this, d, a.getJSONObject(i).optString("name")); if (w != null) d.put("warn", new JSONArray().put(w[0]).put(w[1]).put(w[2])); else d.remove("warn"); } }
             SharedPreferences p = Store.p(this); boolean dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
             return new JSONObject().put("cities", a).put("f", p.getBoolean("f", false)).put("hut", p.getBoolean("hut", false)).put("ver", Updater.installed(this))
-                    .put("theme", p.getString("theme", "auto")).put("eco", Store.eco(this)).put("saver", getSystemService(PowerManager.class).isPowerSaveMode()).put("sysDark", dark).put("alerts", Alerts.allowed(this)).put("cfg", Cfg.get(this)).toString(); }
+                    .put("theme", p.getString("theme", "auto")).put("eco", Store.eco(this)).put("saver", getSystemService(PowerManager.class).isPowerSaveMode()).put("sysDark", dark).put("alerts", Alerts.allowed(this)).put("bgok", Loc.bgAllowed(this)).put("cfg", Cfg.get(this)).toString(); }
         catch (JSONException e) { return "{\"cities\":[]}"; }
     }
 
@@ -73,6 +75,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void search(String q) { new Thread(() -> { try { js("found(" + JSONObject.quote(q) + "," + Weather.search(q) + ")"); } catch (Exception e) { js("found(" + JSONObject.quote(q) + ",null)"); } }).start(); }
         @JavascriptInterface public void add(String city) { try { if (Store.add(MainActivity.this, new JSONObject(city))) { push(); load(); } } catch (JSONException e) { /* ignore invalid input */ } }
         @JavascriptInterface public void remove(int i) { JSONObject x = Store.cities(MainActivity.this).optJSONObject(i); if (x != null && x.optBoolean("gps")) { setLoc(0); push(); return; } Store.remove(MainActivity.this, i); push(); SheepWidget.updateAll(MainActivity.this, false); }
+        /** "Stimmt nicht?": own name for the "my location" place, "" = name from the phone again */
+        @JavascriptInterface public void locName(String n) { if (Loc.rename(MainActivity.this, n)) { push(); SheepWidget.updateAll(MainActivity.this, false); } }
         @JavascriptInterface public void first(int i) { if (Store.gps(MainActivity.this) != null && i <= 1) return; try { Store.first(MainActivity.this, i); } catch (JSONException e) { return; } push(); SheepWidget.updateAll(MainActivity.this, false); }
         @JavascriptInterface public void set(String k, boolean v) { if (!k.equals("f") && !k.equals("hut") && !k.equals("alerts")) return; Store.p(MainActivity.this).edit().putBoolean(k, v).commit();
             if (k.equals("alerts") && v) { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7)); return; } new Thread(() -> Alerts.check(MainActivity.this)).start(); }
@@ -87,6 +91,9 @@ public class MainActivity extends Activity {
             JSONObject now = Cfg.get(MainActivity.this); push(); SheepWidget.updateAll(MainActivity.this, false);
             if (old.optInt("past") != now.optInt("past") || old.optInt("fc") != now.optInt("fc")) load();
             if (old.optInt("off") != now.optInt("off")) new Thread(() -> { try { Official.refresh(MainActivity.this, true); } catch (RuntimeException e) { /* shown as no warnings */ } push(); SheepWidget.updateAll(MainActivity.this, false); }).start();
+            // background location: Android 11+ opens its settings page, there choose "Allow all the time"
+            if (now.optInt("locbg") > 0 && old.optInt("locbg") != now.optInt("locbg")) runOnUiThread(() -> { Store.p(MainActivity.this).edit().remove("loc_bg_at").apply();
+                if (!Loc.bgAllowed(MainActivity.this)) requestPermissions(new String[]{Loc.BG}, 9); });
             if (old.optInt("loc") != now.optInt("loc")) runOnUiThread(() -> { if (now.optInt("loc") == 0) { setLoc(0); push(); load(); }
                 else { if (Store.gps(MainActivity.this) != null) Store.removeGps(MainActivity.this); // new accuracy: look up again
                     boolean fine = now.optInt("loc") == 2; String[] need = fine ? new String[]{Loc.FINE, Loc.PERM} : new String[]{Loc.PERM};

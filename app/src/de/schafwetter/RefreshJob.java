@@ -14,7 +14,7 @@ public class RefreshJob extends JobService {
         c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(2, new ComponentName(c, RefreshJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setOverrideDeadline(3000).build());
     }
     @Override public boolean onStartJob(JobParameters p) {
-        new Thread(() -> { boolean ok = Store.refresh(this); SheepWidget.updateAll(this, false); Updater.auto(this); jobFinished(p, !ok && p.getJobId() == 2); }).start();
+        new Thread(() -> { try { Loc.background(this); } catch (RuntimeException e) { /* keep the old place */ } boolean ok = Store.refresh(this); SheepWidget.updateAll(this, false); Updater.auto(this); jobFinished(p, !ok && p.getJobId() == 2); }).start();
         return true;
     }
     @Override public boolean onStopJob(JobParameters p) { return true; }
